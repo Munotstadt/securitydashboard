@@ -601,6 +601,7 @@ function daysAgo(from, n){ const d = new Date(from); d.setDate(d.getDate()-n); r
 // Shared status classification for a security_master row - same logic used
 // for the detail-page status badge and for marking active securities in the
 // security switcher dropdown.
+function escapeOptText(v){ return String(v ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function securityStatusInfo(m, todayIso){
   const statusName = (m.StatusName || '').trim().toLowerCase();
   const isTerminatedByDate = !!(m.DateTerminated && m.DateTerminated < todayIso);
@@ -1645,10 +1646,11 @@ async function loadSecurity(secId){
   if(String(benchmarkId) === String(secId)) { benchmarkId = ''; saveBenchmarkId(); }
   benchSel.innerHTML = '<option value="">— keiner —</option>' + masterAll
     .filter(m => String(m.SecurityID) !== String(secId))
-    .map(m => `<option value="${m.SecurityID}">${securityStatusInfo(m, todayIso) === 'active' ? '🟢 ' : ''}${m.SecurityName} · ${m.SecurityID}</option>`).join('');
+    .map(m => { const st = securityStatusInfo(m, todayIso); return `<option value="${m.SecurityID}"${st === 'active' ? '' : ` data-status="${st}"`}>${escapeOptText(m.SecurityName)} · ${m.SecurityID}</option>`; }).join('');
   benchSel.value = masterAll.some(m => String(m.SecurityID) === String(benchmarkId)) ? String(benchmarkId) : '';
   if(!benchSel.value) benchmarkId = '';
   benchSel.classList.toggle('active', !!benchmarkId);
+  SelectSearch.attach(benchSel, { placeholder: 'Vergleich suchen: Name oder ID' });
   benchStatus.textContent = '';
 
   function renderPriceChart(){
@@ -1867,8 +1869,8 @@ async function load(){
     const todayIsoForList = (typeof nowZurichIsoDateString === 'function') ? nowZurichIsoDateString()
       : (typeof zurichParts === 'function' ? (() => { const p = zurichParts(new Date()); return `${p.year}-${p.month}-${p.day}`; })() : new Date().toISOString().slice(0,10));
     sel.innerHTML = masterAll.map(m => {
-      const marker = securityStatusInfo(m, todayIsoForList) === 'active' ? '🟢 ' : '';
-      return `<option value="${m.SecurityID}">${marker}${m.SecurityName} · ${m.SecurityID}</option>`;
+      const st = securityStatusInfo(m, todayIsoForList);
+      return `<option value="${m.SecurityID}"${st === 'active' ? '' : ` data-status="${st}"`}>${escapeOptText(m.SecurityName)} · ${m.SecurityID}</option>`;
     }).join('');
 
     const urlId = new URLSearchParams(location.search).get('id');

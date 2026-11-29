@@ -3,6 +3,7 @@
 // filtered list is shown instead. Words are matched in any order, case and accents ignored (name or ID).
 //
 //   SelectSearch.attach(selectEl, { placeholder })   – call again after the options or the value changed
+//   <option data-status="inactive">  -> shown greyed out with a small status label (any value but 'active')
 (function () {
   const CSS = `
   .ss{position:relative;display:inline-block;width:min(420px,100%);vertical-align:middle;}
@@ -15,6 +16,11 @@
   .ss-opt small{margin-left:auto;color:var(--muted,#6b7686);font-variant-numeric:tabular-nums;white-space:nowrap;}
   .ss-opt.act{background:#f2f4f7;}
   .ss-opt.sel{font-weight:600;}
+  .ss-tag{font-size:11px;font-weight:600;color:var(--muted,#6b7686);border:1px solid var(--line,#dde1e6);border-radius:4px;padding:0 5px;white-space:nowrap;background:#fff;}
+  .ss-opt.off > span:first-child, .ss-opt.off small{opacity:.55;}
+  .ss > .ss-tag{position:absolute;right:28px;top:50%;transform:translateY(-50%);pointer-events:none;}
+  .ss.off .ss-in{color:var(--muted,#6b7686) !important;}
+  .ss.has-tag .ss-in{padding-right:110px;}
   .ss-opt mark{background:#fff3bf;color:inherit;padding:0;border-radius:2px;}
   .ss-info{padding:6px 8px;font-size:13px;color:var(--muted,#6b7686);}
   @media (pointer:coarse){ .ss-in{font-size:16px;min-height:40px;} .ss-opt{padding:10px 8px;} }`;
@@ -33,17 +39,23 @@
     injectCss();
     const wrap = document.createElement('span'); wrap.className = 'ss';
     wrap.innerHTML = `<input type="text" class="ss-in" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list">
-      <span class="ss-caret">▼</span><div class="ss-pop" role="listbox" hidden></div>`;
+      <span class="ss-caret">▼</span><span class="ss-tag" hidden></span><div class="ss-pop" role="listbox" hidden></div>`;
     sel.insertAdjacentElement('afterend', wrap);
     sel.hidden = true;
-    const inp = wrap.querySelector('.ss-in'), pop = wrap.querySelector('.ss-pop');
+    const inp = wrap.querySelector('.ss-in'), pop = wrap.querySelector('.ss-pop'), tag = wrap.querySelector(':scope > .ss-tag');
     inp.placeholder = opts.placeholder || 'Suchen: Name oder ID';
     if (sel.title) inp.title = sel.title;
     let list = [], act = 0;
 
-    const options = () => [...sel.options].map(o => ({ value: o.value, text: o.textContent.trim(), key: norm(o.textContent) }));
+    const options = () => [...sel.options].map(o => ({ value: o.value, text: o.textContent.trim(), key: norm(o.textContent + ' ' + (o.dataset.status || '')), status: o.dataset.status || '' }));
     const current = () => sel.options[sel.selectedIndex];
-    function sync() { const o = current(); inp.value = o ? o.textContent.trim() : ''; }
+    function sync() {
+      const o = current(), st = o ? (o.dataset.status || '') : '';
+      inp.value = o ? o.textContent.trim() : '';
+      tag.textContent = st; tag.hidden = !st;
+      wrap.classList.toggle('has-tag', !!st);
+      wrap.classList.toggle('off', st === 'inactive' || st === 'terminated');
+    }
 
     function render() {
       const q = inp.dataset.typed === '1' ? norm(inp.value).trim() : '';
@@ -56,7 +68,8 @@
       pop.innerHTML = list.map((o, i) => {
         const m = o.text.match(/^(.*?)\s*·\s*(\S+)$/);   // "Name · ID" -> ID right aligned
         const name = m ? m[1] : o.text, id = m ? m[2] : '';
-        return `<div class="ss-opt${i === act ? ' act' : ''}${o.value === sel.value ? ' sel' : ''}" role="option" data-i="${i}"><span>${words.length ? mark(name) : esc(name)}</span>${id ? `<small>${words.length ? mark(id) : esc(id)}</small>` : ''}</div>`;
+        const off = o.status === 'inactive' || o.status === 'terminated';
+        return `<div class="ss-opt${i === act ? ' act' : ''}${o.value === sel.value ? ' sel' : ''}${off ? ' off' : ''}" role="option" data-i="${i}"><span>${words.length ? mark(name) : esc(name)}</span>${o.status ? `<span class="ss-tag">${esc(o.status)}</span>` : ''}${id ? `<small>${words.length ? mark(id) : esc(id)}</small>` : ''}</div>`;
       }).join('') + (hits.length > MAX ? `<div class="ss-info">${hits.length - MAX} weitere – Suche verfeinern</div>` : '')
         + (hits.length ? '' : '<div class="ss-info">Keine Treffer</div>');
     }
@@ -82,7 +95,7 @@
 
     inp.addEventListener('focus', () => { open(); inp.select(); });
     inp.addEventListener('click', open);
-    inp.addEventListener('input', () => { inp.dataset.typed = '1'; act = 0; if (pop.hidden) { pop.hidden = false; inp.setAttribute('aria-expanded', 'true'); } render(); });
+    inp.addEventListener('input', () => { tag.hidden = true; wrap.classList.remove('has-tag', 'off'); inp.dataset.typed = '1'; act = 0; if (pop.hidden) { pop.hidden = false; inp.setAttribute('aria-expanded', 'true'); } render(); });
     inp.addEventListener('keydown', e => {
       if (e.key === 'ArrowDown') { e.preventDefault(); if (pop.hidden) open(); else move(1); }
       else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
