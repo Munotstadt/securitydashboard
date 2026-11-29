@@ -4,6 +4,9 @@
 -- Die Seite liest/schreibt die Zeile über /api/db (INSERT … ON CONFLICT DO UPDATE). Solange die Tabelle fehlt,
 -- zeigt index.html die fest eingebaute Standard-Auswahl und sperrt «Speichern».
 -- Ausführen in D1 "securities" (Konsole oder `wrangler d1 execute securities --remote --file=migrations/0010_app_settings.sql`).
+-- Ausgeführt am 2026-11-29 in D1 "securities": Tabelle angelegt, Zeile 'home.markets' vorhanden (Länge 693).
+-- Hinweis: Die D1-Konsole im Dashboard führt die Statements am besten einzeln und ohne Kommentare aus;
+-- ein zweites INSERT (ohne OR IGNORE) scheitert mit UNIQUE constraint failed, weil die Zeile schon da ist.
 
 CREATE TABLE IF NOT EXISTS app_settings (
   SettingKey   text PRIMARY KEY,
