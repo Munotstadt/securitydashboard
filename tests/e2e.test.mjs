@@ -161,7 +161,7 @@ test('client db-data.js: coercion, session-expiry handling, chunked IN queries (
   };
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(new URL('../public/assets/db-data.js', import.meta.url), 'utf8') +
-    '\nthis.api = { dbQuery, dbRun, dbBatch, dbQueryIn, dbClearCache, dbCacheCount, dbSecurityIsInactiveOrTerminated };', sandbox);
+    '\nthis.api = { dbQuery, dbRun, dbBatch, dbQueryIn, dbClearCache, dbCacheCount, dbSecurityIsInactiveOrTerminated, nextRecurringDueDate, isoAddYears };', sandbox);
   const { api } = sandbox;
 
   // "10" from a <select> must match the INTEGER SecurityID
@@ -191,6 +191,17 @@ test('client db-data.js: coercion, session-expiry handling, chunked IN queries (
   assert.equal(await api.dbSecurityIsInactiveOrTerminated(23), false);
   assert.equal(await api.dbSecurityIsInactiveOrTerminated(24), true);
   assert.equal(await api.dbSecurityIsInactiveOrTerminated(null), false);
+
+  // recurring tasks: Annually / Bi-Annual count from the completion day, Month End from the old due date;
+  // plain string arithmetic, so no day shift in Europe/Zurich (run the suite with TZ=Europe/Zurich too)
+  assert.equal(api.nextRecurringDueDate('2026-03-31', 'Annually', '2026-11-29'), '2027-11-29');
+  assert.equal(api.nextRecurringDueDate('2026-03-31', 'Bi-Annual', '2026-11-29'), '2028-11-29');
+  assert.equal(api.nextRecurringDueDate('2026-10-31', 'Month End', '2026-11-29'), '2026-11-30');
+  assert.equal(api.nextRecurringDueDate('2026-12-31', 'Month End', '2027-01-05'), '2027-01-31');
+  assert.equal(api.nextRecurringDueDate('2027-01-31', 'Month End', '2027-02-02'), '2027-02-28');
+  assert.equal(api.nextRecurringDueDate(null, 'Month End', '2026-11-29'), '2026-12-31');
+  assert.equal(api.nextRecurringDueDate('2026-05-01', 'n/a', '2026-11-29'), '2026-05-01');
+  assert.equal(api.isoAddYears('2028-02-29', 1), '2029-02-28');
 
   // expired Access session -> one automatic reload, readable error
   sandbox.__expired = true;

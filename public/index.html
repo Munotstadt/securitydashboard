@@ -428,16 +428,15 @@ document.getElementById('taskTeaserWrap').addEventListener('change', async (e) =
       // Inactive/Terminated security: no follow-up needed - complete for good.
       await dbCompleteTaskFinal(task, nowIso);
     } else if(task.Recurring && task.Recurring !== 'n/a'){
-      const d = task.DateDue ? new Date(task.DateDue + 'T00:00:00') : new Date();
-      if(task.Recurring === 'Bi-Annual'){ const t2 = new Date(); t2.setFullYear(t2.getFullYear()+2); await dbRun('UPDATE security_tasks SET DateDue=?, Completed=0, CompletedAt=? WHERE TaskID=?', [t2.toISOString().slice(0,10), nowIso, taskId]); }
-      else if(task.Recurring === 'Annually'){ d.setFullYear(d.getFullYear()+1); await dbRun('UPDATE security_tasks SET DateDue=?, Completed=0, CompletedAt=? WHERE TaskID=?', [d.toISOString().slice(0,10), nowIso, taskId]); }
-      else if(task.Recurring === 'Month End'){ const nm = new Date(d.getFullYear(), d.getMonth()+2, 0); await dbRun('UPDATE security_tasks SET DateDue=?, Completed=0, CompletedAt=? WHERE TaskID=?', [nm.toISOString().slice(0,10), nowIso, taskId]); }
+      if(['Annually', 'Bi-Annual', 'Month End'].includes(task.Recurring)){
+        const next = nextRecurringDueDate(task.DateDue, task.Recurring, nowZurichIsoDateString());   // assets/db-data.js
+        await dbRun('UPDATE security_tasks SET DateDue=?, Completed=0, CompletedAt=? WHERE TaskID=?', [next, nowIso, taskId]);
+      }
       else { await dbRun('UPDATE security_tasks SET Completed=1, CompletedAt=? WHERE TaskID=?', [nowIso, taskId]); }
     } else if(isQualityCheck){
       // Security Quality Check with no explicit Recurring interval - always
       // roll forward 2 years instead of completing permanently.
-      const t2 = new Date(); t2.setFullYear(t2.getFullYear()+2);
-      await dbRun('UPDATE security_tasks SET DateDue=?, Completed=0, CompletedAt=? WHERE TaskID=?', [t2.toISOString().slice(0,10), nowIso, taskId]);
+      await dbRun('UPDATE security_tasks SET DateDue=?, Completed=0, CompletedAt=? WHERE TaskID=?', [isoAddYears(nowZurichIsoDateString(), 2), nowIso, taskId]);
     } else {
       await dbRun('UPDATE security_tasks SET Completed=1, CompletedAt=? WHERE TaskID=?', [nowIso, taskId]);
     }
