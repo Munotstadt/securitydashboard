@@ -1,0 +1,181 @@
+/* theme-erp.css – layout variant in the look of the Munotstadt ERP (acc.css / app.css / mobile.css there).
+   Loaded by assets/layout.js only when the ERP theme is on (<html class="theme-erp">), AFTER each page's inline
+   <style> and layout.css. Every rule is prefixed with html.theme-erp, so the classic look stays untouched.
+   ERP tokens: grey page, white cards (radius 8), system font, blue accent, compact tables. */
+
+html.theme-erp{
+  --bg:#f6f7f9; --card:#fff; --panel:#fff; --line:#dde1e6; --text:#1c2430; --muted:#6b7686;
+  --accent:#1f6feb; --sel:#e8f0fe; --hover:#f2f4f7; --soft:#f2f4f7;
+  --gain:#1a7f37; --loss:#b42318; --ok:#1a7f37; --err:#b42318; --warn:#b54708; --fxline:#1f6feb;
+  --sd-ink:#1c2430; --sd-grey-100:#f2f4f7; --sd-grey-300:#dde1e6; --sd-grey-600:#6b7686;
+  -webkit-text-size-adjust:100%; text-size-adjust:100%;
+}
+
+/* ---- typography: one system font everywhere (replaces Space Grotesk / IBM Plex Mono / Inter) ---- */
+html.theme-erp body{ font:14px/1.45 system-ui, "Segoe UI", sans-serif; background:var(--bg) !important; color:var(--text); }
+html.theme-erp body *:not(svg):not(svg *){ font-family:system-ui, "Segoe UI", sans-serif !important; }
+html.theme-erp svg text{ font-family:system-ui, "Segoe UI", sans-serif !important; }
+html.theme-erp .price, html.theme-erp .chg, html.theme-erp .time, html.theme-erp .num,
+html.theme-erp td, html.theme-erp .summary-value, html.theme-erp .status{ font-variant-numeric:tabular-nums; }
+html.theme-erp a{ color:var(--accent); text-decoration:none; }
+html.theme-erp a:hover{ text-decoration:underline; }
+
+/* ---- header (ERP: white bar, title left, spacer, navigation right) ---- */
+html.theme-erp .sd-topbar{ padding:14px 24px; border-bottom:1px solid var(--line); background:var(--card); gap:16px; }
+html.theme-erp .sd-brand{ font-size:18px; font-weight:600; color:var(--text); }
+html.theme-erp .sd-brand span{ color:var(--text); }
+html.theme-erp .sd-spacer{ flex:1; }
+html.theme-erp .sd-right{ gap:4px; }
+html.theme-erp .sd-nav{ gap:2px; }
+html.theme-erp .sd-nav a, html.theme-erp .sd-toggle, html.theme-erp .sd-logout, html.theme-erp .sd-theme,
+html.theme-erp .sd-menu a{ font-size:14px; font-weight:400; color:var(--text); padding:6px 10px; border-radius:6px; }
+html.theme-erp .sd-nav a:hover, html.theme-erp .sd-toggle:hover, html.theme-erp .sd-dd.open > .sd-toggle,
+html.theme-erp .sd-logout:hover, html.theme-erp .sd-theme:hover, html.theme-erp .sd-menu a:hover{ background:var(--hover); text-decoration:none; }
+html.theme-erp .sd-nav a.active, html.theme-erp .sd-dd.active-group > .sd-toggle,
+html.theme-erp .sd-menu a.active{ background:var(--sel); color:var(--accent); font-weight:600; }
+html.theme-erp .sd-logout, html.theme-erp .sd-theme{ color:var(--muted); }
+html.theme-erp .sd-theme{ border:1px solid var(--line) !important; background:var(--card); }
+html.theme-erp .sd-menu{ border-color:var(--line); border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.12); }
+
+/* ---- page frame (ERP <main>: padding 12px 24px 32px) ---- */
+html.theme-erp .board, html.theme-erp .wrap{ padding:16px 24px 0 !important; }
+html.theme-erp body .eyebrow{ margin-bottom:12px; }
+html.theme-erp body .eyebrow .brand h1, html.theme-erp body .eyebrow > h1{ font-size:18px; font-weight:600; margin:0; }
+html.theme-erp body .eyebrow .brand span{ font-size:13px; color:var(--muted); }
+html.theme-erp .status{ font-size:13px; color:var(--muted); }
+html.theme-erp .section-title, html.theme-erp .section-title-text{ font-size:16px; font-weight:600; letter-spacing:0; text-transform:none; }
+html.theme-erp .section-title{ border-bottom:0; margin:24px 0 8px; padding-bottom:0; }
+html.theme-erp h2{ font-size:16px; font-weight:600; }
+html.theme-erp h3{ font-size:14px; font-weight:600; }
+
+/* uppercase, letter-spaced mono captions -> plain ERP captions */
+/* (small uppercase captions such as "PRICE 12M" stay: the ERP uses them too; table headers, tabs, buttons do not) */
+html.theme-erp th, html.theme-erp summary, html.theme-erp .footer, html.theme-erp .subnav-tab,
+html.theme-erp .toggle-btn, html.theme-erp .group-tab, html.theme-erp button{ text-transform:none !important; letter-spacing:0 !important; }
+html.theme-erp .heatmap-table th{ font-size:11px; }
+
+/* page titles of the editors (h1 with red rule) and the security header rule -> plain ERP title */
+html.theme-erp .wrap > h1, html.theme-erp .board > h1{ font-size:18px; font-weight:600; text-transform:none; letter-spacing:0; border-bottom:0; padding-bottom:0; margin:4px 0 12px; }
+html.theme-erp .detail-header{ border-bottom:1px solid var(--line); }
+
+/* ---- cards: panels become white cards with radius 8 on the grey page ---- */
+html.theme-erp .card, html.theme-erp .settings, html.theme-erp .definitions, html.theme-erp .summary-box,
+html.theme-erp .risk-card, html.theme-erp .upload-box, html.theme-erp .return-box, html.theme-erp .chart-wrap,
+html.theme-erp .table-wrap, html.theme-erp .dh-panel{ background:var(--card); border:1px solid var(--line); border-radius:8px; }
+html.theme-erp a.card{ border-radius:10px; padding:16px 18px; }
+html.theme-erp a.card:hover{ border-color:var(--accent); box-shadow:0 4px 14px rgba(31,111,235,.12); }
+html.theme-erp .card h2{ font-size:16px; }
+html.theme-erp .card p{ font-size:13px; color:var(--muted); }
+html.theme-erp .definitions summary{ font-size:13px; font-weight:600; }
+
+/* ---- tables (ERP: compact rows, muted 600 header, white card) ---- */
+html.theme-erp table{ background:var(--card); border-collapse:separate; border-spacing:0; }
+html.theme-erp .board > table, html.theme-erp .wrap > table{ border:1px solid var(--line); border-radius:8px; }
+html.theme-erp table table{ border:0; }
+html.theme-erp th, html.theme-erp thead th{ font-size:13px; font-weight:600; color:var(--muted); padding:7px 8px; border-bottom:1px solid var(--line); background:var(--card); }
+html.theme-erp td, html.theme-erp tbody td{ padding:6px 8px; border-bottom:1px solid var(--line); font-size:14px; }
+html.theme-erp tbody tr:last-child td{ border-bottom:0; }
+html.theme-erp tbody tr:hover td{ background:var(--hover); }
+html.theme-erp tbody tr.section-row td{ background:var(--soft); color:var(--text); font-size:13px; font-weight:700; padding:6px 8px; text-transform:none; letter-spacing:0; }
+html.theme-erp tbody tr.section-row:hover td{ background:var(--soft); }
+html.theme-erp tr.total-row td, html.theme-erp tfoot td{ font-weight:600; border-top:2px solid var(--line); }
+html.theme-erp .table-wrap table{ border:0; }
+html.theme-erp .table-wrap table th:first-child, html.theme-erp .table-wrap table td.name{ background:var(--card); }
+html.theme-erp .table-wrap table thead th:first-child{ background:var(--card); }
+html.theme-erp .empty, html.theme-erp .error{ font-size:13px; }
+html.theme-erp .chg.up, html.theme-erp .up .chg{ color:var(--gain); }
+html.theme-erp .chg.down, html.theme-erp .down .chg{ color:var(--loss); }
+
+/* ---- form controls (ERP: 8px 10px, radius 6, white) ---- */
+html.theme-erp input:not([type=checkbox]):not([type=radio]), html.theme-erp select, html.theme-erp textarea{
+  border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--text); font-size:14px; }
+html.theme-erp input:focus, html.theme-erp select:focus, html.theme-erp textarea:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(31,111,235,.15); }
+html.theme-erp .search-input{ padding:10px 14px; border-radius:10px; background:var(--card); font-size:15px; }
+html.theme-erp input:disabled, html.theme-erp input[readonly]{ background:#f1f3f5; color:var(--muted); }
+html.theme-erp button{ border-radius:6px; }
+html.theme-erp button:not(.primary):not(.active):not(.on):not(:disabled):hover{ border-color:var(--accent); color:var(--accent); }
+html.theme-erp .footer button, html.theme-erp .improvement-input{ background:var(--card); color:var(--text); border-radius:6px; font-size:13px; padding:7px 12px; }
+html.theme-erp button.primary, html.theme-erp .settings button{ background:var(--accent); border-color:var(--accent); color:#fff; border-radius:6px; }
+
+/* toggle buttons / group tabs -> ERP segmented control (active = blue) */
+html.theme-erp .toggle-btn, html.theme-erp .group-tab, html.theme-erp .chart-icon-btn{ background:var(--card); border-color:var(--line); color:var(--text); border-radius:6px; font-size:13px; }
+html.theme-erp .toggle-btn.active, html.theme-erp .group-tab.active{ background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+
+/* sub navigation (security.html tabs) -> ERP tabs: underline bar, active tab as white card */
+html.theme-erp .subnav-tab{ font-size:14px; color:var(--muted); border-radius:6px 6px 0 0; padding:8px 16px; }
+html.theme-erp .subnav-tab:hover{ color:var(--text); border-color:transparent; }
+html.theme-erp .subnav-tab.active{ background:var(--card); color:var(--text); border:1px solid var(--line); border-bottom-color:var(--card); font-weight:600; }
+html.theme-erp .subnav-tab .tab-count{ font-size:10px; background:var(--loss); }
+
+/* badges / labels */
+html.theme-erp .task-label, html.theme-erp a.task-label{ color:#fff; text-decoration:none; font-size:11px; font-weight:600; letter-spacing:0; text-transform:none; border-radius:4px; padding:0 6px; }
+html.theme-erp .task-label.due-soon{ background:var(--warn); }
+
+/* ---- ERP dashboard tiles (dashboard.html, card view) ---- */
+html.theme-erp .sd-erp-only{ display:revert !important; }
+html.theme-erp .sd-classic-only{ display:none !important; }
+
+html.theme-erp .seg{ display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; background:var(--card); }
+html.theme-erp .seg button{ border:0; border-radius:0; border-right:1px solid var(--line); background:var(--card); padding:6px 12px; font-size:13px; cursor:pointer; color:var(--text); }
+html.theme-erp .seg button:last-child{ border-right:0; }
+html.theme-erp .seg button.on{ background:var(--accent); color:#fff; }
+html.theme-erp .seg button:not(.on):hover{ background:var(--hover); color:var(--text); }
+
+html.theme-erp .erp-toolbar{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:12px 0; }
+html.theme-erp .erp-toolbar .search-input{ margin:0; flex:1 1 260px; max-width:460px; }
+html.theme-erp .erp-toolbar .spacer{ flex:1; }
+html.theme-erp .erp-asof{ color:var(--muted); font-size:13px; }
+
+html.theme-erp .erp-grp{ font-size:12px; font-weight:700; color:var(--muted); margin:18px 0 8px; text-transform:uppercase; letter-spacing:.04em; }
+html.theme-erp .erp-cards{ display:grid; grid-template-columns:repeat(auto-fill, minmax(360px, 1fr)); gap:16px; }
+html.theme-erp .erp-card{ background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; min-width:0; }
+html.theme-erp .erp-card .hd{ display:flex; align-items:baseline; gap:8px; }
+html.theme-erp .erp-card .hd .t{ font-size:18px; font-weight:700; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+html.theme-erp .erp-card .hd .t:hover{ color:var(--accent); text-decoration:none; }
+html.theme-erp .erp-card .hd .c{ color:var(--muted); font-size:13px; }
+html.theme-erp .erp-card .hd .sp{ flex:1; }
+html.theme-erp .erp-card .hd .lnk{ font-size:12px; white-space:nowrap; }
+html.theme-erp .erp-card .px{ display:flex; align-items:baseline; gap:6px; margin:4px 0 10px; }
+html.theme-erp .erp-card .px b{ font-size:20px; font-variant-numeric:tabular-nums; }
+html.theme-erp .erp-card .px .c{ color:var(--muted); font-size:13px; }
+html.theme-erp .erp-card .px .sp{ flex:1; }
+html.theme-erp .erp-card .px .tm{ color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+html.theme-erp .erp-kpis{ display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:6px; }
+html.theme-erp .erp-kpis div{ background:var(--soft); border-radius:6px; padding:6px 4px; text-align:center; }
+html.theme-erp .erp-kpis small{ display:block; font-size:12px; color:var(--muted); }
+html.theme-erp .erp-kpis span{ font-size:14px; font-variant-numeric:tabular-nums; }
+html.theme-erp .erp-kpis .up{ color:var(--gain); } html.theme-erp .erp-kpis .down{ color:var(--loss); } html.theme-erp .erp-kpis .flat{ color:var(--muted); }
+html.theme-erp .erp-sub{ display:flex; justify-content:space-between; align-items:baseline; margin:14px 0 4px; font-size:12px; }
+html.theme-erp .erp-sub b{ font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+html.theme-erp .erp-sub span{ color:var(--muted); }
+html.theme-erp .erp-legend{ display:flex; gap:12px; font-size:12px; color:var(--muted); }
+html.theme-erp .erp-legend i{ display:inline-block; width:9px; height:9px; margin-right:4px; vertical-align:0; }
+html.theme-erp .erp-chart svg{ width:100%; height:auto; display:block; }
+html.theme-erp .erp-range{ border:1px solid var(--line); border-radius:8px; padding:10px 12px 8px; }
+html.theme-erp .erp-range .track{ position:relative; height:8px; background:#dde1e6; border-radius:4px; margin:4px 0 10px; }
+html.theme-erp .erp-range .mark{ position:absolute; top:-4px; width:5px; height:16px; margin-left:-2px; background:var(--loss); border-radius:2px; }
+html.theme-erp .erp-range .lh{ display:flex; justify-content:space-between; font-size:13px; }
+html.theme-erp .erp-range .lh b{ font-variant-numeric:tabular-nums; }
+html.theme-erp .erp-range .lh small{ display:block; color:var(--muted); font-size:12px; }
+html.theme-erp .erp-range .lh > div:last-child{ text-align:right; }
+
+/* ---- touch + phones (as mobile.css of the ERP) ---- */
+@media (pointer: coarse){
+  html.theme-erp button, html.theme-erp select, html.theme-erp input:not([type=checkbox]):not([type=radio]){ min-height:40px; }
+  html.theme-erp input, html.theme-erp select, html.theme-erp textarea{ font-size:16px !important; }
+  html.theme-erp .sd-nav a{ padding:10px 14px; }
+}
+@media (max-width:980px){
+  html.theme-erp .sd-spacer{ display:none; }
+  html.theme-erp .sd-brand{ flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+  html.theme-erp .sd-theme, html.theme-erp .sd-logout{ order:2; }
+}
+@media (max-width:700px){
+  html.theme-erp .sd-topbar{ padding:10px 14px; }
+  html.theme-erp .sd-brand{ font-size:15px; }
+  html.theme-erp .sd-theme, html.theme-erp .sd-logout{ font-size:13px; padding:5px 8px; }
+  html.theme-erp .board, html.theme-erp .wrap{ padding:10px 12px 0 !important; }
+  html.theme-erp .erp-cards{ grid-template-columns:minmax(0, 1fr); }
+  html.theme-erp .erp-card{ padding:10px; }
+  html.theme-erp th, html.theme-erp td{ padding-left:6px; padding-right:6px; }
+}
