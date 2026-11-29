@@ -83,6 +83,52 @@
   .dd-menu a:hover{background:var(--panel);color:var(--text);}
   .dd-menu a.active{color:var(--text);font-weight:600;background:rgba(227,6,19,0.06);}
   .topnav a.active{color:var(--text);font-weight:600;border-color:var(--accent);background:rgba(227,6,19,0.06);}
+
+  /* Markets head: title + (ERP) as-of / view switch + settings */
+  .mk-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:32px 0 4px;padding-bottom:8px;border-bottom:1px solid var(--line);}
+  .mk-head .section-title{margin:0;padding:0;border:0;}
+  .mk-spacer{flex:1;}
+  .mk-settings-btn{background:none;border:1px solid var(--line);color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:12px;padding:6px 12px;border-radius:3px;cursor:pointer;}
+  .mk-settings-btn:hover{color:var(--text);border-color:var(--text);}
+  html.theme-erp .mk-head{border-bottom:0;margin:24px 0 8px;padding-bottom:0;}
+  html.theme-erp .mk-settings-btn{background:#fff;color:var(--text);border-radius:6px;font-size:13px;padding:6px 12px;}
+  html.theme-erp body.erp-view-cards #boardTable{display:none;}
+  html.theme-erp body:not(.erp-view-cards) #erpCards{display:none !important;}
+  #erpCards .erp-grp:first-child{margin-top:4px;}
+  .erp-missing{opacity:.6;align-self:start;}
+  html.theme-erp .mk-head .section-title{margin:0;}
+
+  /* settings dialog (both themes) */
+  dialog#mkDlg{border:1px solid var(--line);border-radius:10px;padding:0;width:min(780px,96vw);max-height:90vh;background:#fff;color:var(--text);box-shadow:0 12px 40px rgba(16,24,40,.35);}
+  dialog#mkDlg::backdrop{background:rgba(16,24,40,.35);}
+  #mkForm{display:flex;flex-direction:column;max-height:90vh;}
+  .mk-hd{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);}
+  .mk-hd h2{font-size:16px;margin:0;flex:1;}
+  .mk-bd{padding:12px 16px;overflow:auto;flex:1;min-height:0;background:var(--bg);}
+  .mk-ft{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line);}
+  .mk-ft .sp{flex:1;}
+  #mkForm button{font:inherit;font-size:13px;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);cursor:pointer;}
+  #mkForm button:hover:not(:disabled){border-color:var(--accent);color:var(--accent);}
+  #mkForm button:disabled{opacity:.45;cursor:default;}
+  #mkForm button.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  #mkForm button.ic{padding:3px 8px;min-width:30px;}
+  #mkForm input, #mkForm select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);min-width:0;}
+  .mk-msg{font-size:13px;margin-bottom:10px;min-height:0;}
+  .mk-msg.warn{background:#fffaeb;border:1px solid #fedf89;color:#93370d;border-radius:6px;padding:6px 10px;}
+  .mk-msg.err{background:#fef3f2;border:1px solid #fecdca;color:#b42318;border-radius:6px;padding:6px 10px;}
+  .mk-grp{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:10px;}
+  .mk-grp-hd{display:flex;gap:6px;align-items:center;}
+  .mk-grp-hd input{flex:1;font-weight:600;}
+  .mk-items{margin:8px 0 6px;}
+  .mk-item{display:flex;gap:6px;align-items:center;padding:4px 0;border-top:1px solid var(--line);}
+  .mk-item .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;}
+  .mk-item .nm small{color:var(--muted);margin-left:6px;}
+  .mk-item .nm.miss{color:#b42318;}
+  .mk-item select{max-width:150px;}
+  .mk-add{display:flex;gap:6px;align-items:center;}
+  .mk-add input{flex:1;}
+  .mk-empty{color:var(--muted);font-size:13px;padding:4px 0;}
+  @media (max-width:600px){ .mk-item select{max-width:96px;} }
 </style>
 <link rel="stylesheet" href="assets/layout.css">
 </head>
@@ -94,7 +140,13 @@
     <div class="status" id="statusText">lädt…</div>
   </div>
 
-  <div class="section-title">Markets</div>
+  <div class="mk-head">
+    <div class="section-title">Markets</div>
+    <span class="erp-asof sd-erp-only" id="erpAsOf"></span>
+    <span class="mk-spacer"></span>
+    <div class="seg sd-erp-only" id="erpView"><button type="button" data-v="cards">Kacheln</button><button type="button" data-v="table">Tabelle</button></div>
+    <button type="button" class="mk-settings-btn" id="mkSettingsBtn">⚙ Settings</button>
+  </div>
   <table id="boardTable">
     <thead><tr>
       <th>Security</th><th class="num">Last</th><th class="num">Δ Day</th>
@@ -102,6 +154,25 @@
     </tr></thead>
     <tbody id="boardBody"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
   </table>
+  <div id="erpCards" class="sd-erp-only"><div class="empty">Loading…</div></div>
+
+  <dialog id="mkDlg">
+    <form id="mkForm" method="dialog">
+      <div class="mk-hd"><h2>Markets · Settings</h2><button type="button" class="ic" id="mkClose" title="Schliessen">✕</button></div>
+      <div class="mk-bd">
+        <div class="mk-msg" id="mkMsg"></div>
+        <div id="mkGroups"></div>
+      </div>
+      <div class="mk-ft">
+        <button type="button" id="mkAddGroup">+ Gruppe</button>
+        <button type="button" id="mkDefault" title="Die ursprüngliche, fest eingebaute Auswahl laden (erst mit Speichern übernommen)">Standard laden</button>
+        <span class="sp"></span>
+        <button type="button" id="mkCancel">Abbrechen</button>
+        <button type="button" class="primary" id="mkSave">Speichern</button>
+      </div>
+    </form>
+  </dialog>
+  <datalist id="mkSecList"></datalist>
 
   <div class="section-title">Tasks</div>
   <div id="taskTeaserWrap"><div class="empty">Loading…</div></div>
@@ -145,6 +216,7 @@
 </div>
 
 <script src="assets/db-data.js"></script>
+<script src="assets/erp-cards.js"></script>
 <script>
 const REFRESH_MS = 5 * 60 * 1000;
 let secListForTasks = [];
@@ -157,8 +229,10 @@ function fmtPct(v){
   return {text:`${r>0?'+':''}${r.toFixed(2)}%`, dir};
 }
 
-// ============ Curated Markets table ============
-const CURATED_GROUPS = [
+// ============ Curated Markets (configurable: ⚙ Settings, stored in D1 app_settings 'home.markets') ============
+// DEFAULT_GROUPS is used until a configuration is saved (or while the table app_settings does not exist yet,
+// see migrations/0010_app_settings.sql).
+const DEFAULT_GROUPS = [
   { name: 'Currency', items: [
     { label: 'EUR', id: 897789 },
     { label: 'USD', id: 275000 },
@@ -186,7 +260,31 @@ const CURATED_GROUPS = [
   ]},
 ];
 function findMasterMatch(master, id){
-  return master.find(m => Number(m.SecurityID) === id) || null;
+  return master.find(m => Number(m.SecurityID) === Number(id)) || null;
+}
+const HOME_SETTINGS_KEY = 'home.markets';
+let homeGroups = DEFAULT_GROUPS;   // [{ name, items: [{ id, label }] }]
+let homeSettingsState = 'default'; // 'default' | 'db' | 'missing-table' | 'error'
+let homeSettingsError = '';
+let masterList = [];
+function cleanGroups(v){
+  if (!v || !Array.isArray(v.groups)) return null;
+  return v.groups.filter(g => g && typeof g.name === 'string').map(g => ({
+    name: g.name.trim() || 'Gruppe',
+    items: (Array.isArray(g.items) ? g.items : []).filter(it => it && Number.isFinite(Number(it.id)))
+      .map(it => ({ id: Number(it.id), label: String(it.label || it.id) })),
+  }));
+}
+async function loadHomeSettings(){
+  try {
+    const rows = await dbQuery('SELECT SettingValue FROM app_settings WHERE SettingKey = ?', [HOME_SETTINGS_KEY], 0);
+    const groups = rows.length ? cleanGroups(JSON.parse(rows[0].SettingValue)) : null;
+    if (groups) { homeGroups = groups; homeSettingsState = 'db'; } else { homeGroups = DEFAULT_GROUPS; homeSettingsState = 'default'; }
+  } catch (e) {
+    homeGroups = DEFAULT_GROUPS;
+    homeSettingsState = /no such table/i.test(e.message) ? 'missing-table' : 'error';
+    homeSettingsError = e.message;
+  }
 }
 
 let currentGroups = {};
@@ -198,10 +296,10 @@ function renderBoard(groups){
   for(const groupName of Object.keys(groups)){
     const rows = groups[groupName];
     if(!rows.length) continue;
-    html += `<tr class="section-row"><td colspan="7">${groupName}</td></tr>`;
+    html += `<tr class="section-row"><td colspan="7">${ErpCards.esc(groupName)}</td></tr>`;
     for(const r of rows){
       if(!r.match){
-        html += `<tr><td class="name missing">${r.label} — nicht gefunden</td><td colspan="6"></td></tr>`;
+        html += `<tr><td class="name missing">${ErpCards.esc(r.label)} — nicht gefunden</td><td colspan="6"></td></tr>`;
         continue;
       }
       const lastAmt = r.last ? r.last.Price : null;
@@ -213,7 +311,7 @@ function renderBoard(groups){
       const timeStr = r.last ? fmtShortDateTime(r.last.dt) : '—';
       const fx = fxDisplayPrice(lastAmt, r.match.SecurityName, factorMap, decimals);
       html += `<tr class="${dDay.dir}">
-        <td class="name"><a href="security.html?id=${encodeURIComponent(r.secId)}">${r.match.SecurityName}</a></td>
+        <td class="name"><a href="security.html?id=${encodeURIComponent(r.secId)}">${ErpCards.esc(r.match.SecurityName)}</a></td>
         <td class="price">${fx.text}${fx.suffix ? ` <span class="ccy">${fx.suffix}</span>` : `<span class="ccy">${r.match.Currency||''}</span>`}</td>
         <td class="chg ${dDay.dir}">${dDay.text}</td>
         <td class="chg ${dWtd.dir}">${dWtd.text}</td>
@@ -223,7 +321,11 @@ function renderBoard(groups){
       </tr>`;
     }
   }
-  body.innerHTML = html || '<tr><td colspan="7" class="empty">Keine Treffer.</td></tr>';
+  body.innerHTML = html || '<tr><td colspan="7" class="empty">Keine Wertschriften ausgewählt (⚙ Settings).</td></tr>';
+  if (ErpCards.isOn()) {
+    ErpCards.render(document.getElementById('erpCards'), groups, factorMap, '');
+    document.getElementById('erpAsOf').textContent = ErpCards.asOfText();
+  }
 }
 
 async function load(){
@@ -232,7 +334,9 @@ async function load(){
       dbQuery(`SELECT SecurityID, SecurityName, Currency FROM security_master`, [], 3600000),
       dbRecentDailyPrices(420),
       currencyFactors(),
+      loadHomeSettings(),
     ]);
+    masterList = master;
     factorMap = factors;
 
     const pricesBySecId = new Map();
@@ -243,13 +347,17 @@ async function load(){
 
     // ---- Curated Markets table (Day/WTD/MTD/YTD — same definitions as dashboard.html) ----
     const groups = {};
-    for(const group of CURATED_GROUPS){
-      groups[group.name] = group.items.map(item => {
+    for(const group of homeGroups){
+      const list = groups[group.name] = groups[group.name] || [];  // same name twice -> one group
+      for (const item of group.items) {
         const m = findMasterMatch(master, item.id);
-        if(!m) return { label: item.label, match: null };
-        const ref = periodReferences(pricesBySecId.get(m.SecurityID) || [], today);
-        return { label: item.label, match: m, secId: m.SecurityID, last: ref.last, prev: ref.day, wtd: ref.wtd, mtd: ref.mtd, ytd: ref.ytd };
-      });
+        if(!m){ list.push({ label: item.label, match: null, missing: true, secId: item.id }); continue; }
+        const secRows = pricesBySecId.get(m.SecurityID) || [];
+        const ref = periodReferences(secRows, today);
+        const hist = ErpCards.history(secRows, today);
+        list.push({ label: item.label, match: m, secId: m.SecurityID, last: ref.last, prev: ref.day, wtd: ref.wtd, mtd: ref.mtd, ytd: ref.ytd,
+          name: m.SecurityName, currency: m.Currency, groupName: group.name, closes: hist.closes, y12: hist.y12 });
+      }
     }
     renderBoard(groups);
 
@@ -342,6 +450,131 @@ document.getElementById('taskTeaserWrap').addEventListener('change', async (e) =
 });
 
 document.getElementById('refreshBtn').addEventListener('click', () => { dbClearCache(); load(); });
+
+// ============ ERP: Kacheln | Tabelle ============
+if (ErpCards.isOn()) ErpCards.initViewToggle(document.getElementById('erpView'));
+
+// ============ Markets settings (securities + grouping) ============
+(function(){
+  const dlg = document.getElementById('mkDlg'), box = document.getElementById('mkGroups'), msg = document.getElementById('mkMsg');
+  const saveBtn = document.getElementById('mkSave'), esc = ErpCards.esc;
+  let draft = [];
+  const clone = g => g.map(x => ({ name: x.name, items: x.items.map(it => ({ id: it.id, label: it.label })) }));
+  const byId = id => masterList.find(m => Number(m.SecurityID) === Number(id));
+  function setMsg(text, cls){ msg.textContent = text || ''; msg.className = 'mk-msg' + (cls ? ' ' + cls : ''); }
+
+  function stateMsg(){
+    if (homeSettingsState === 'missing-table') { setMsg('Die Tabelle app_settings gibt es in D1 noch nicht. Bitte zuerst migrations/0010_app_settings.sql in der D1-Konsole ausführen; bis dahin gilt die Standard-Auswahl und Speichern ist gesperrt.', 'warn'); saveBtn.disabled = true; return; }
+    if (homeSettingsState === 'error') { setMsg('Settings konnten nicht geladen werden: ' + homeSettingsError, 'err'); saveBtn.disabled = true; return; }
+    setMsg(homeSettingsState === 'default' ? 'Noch keine eigene Auswahl gespeichert: angezeigt wird die Standard-Auswahl.' : '');
+    saveBtn.disabled = false;
+  }
+
+  function render(){
+    const names = draft.map(g => g.name);
+    box.innerHTML = draft.map((g, gi) => `<div class="mk-grp" data-g="${gi}">
+      <div class="mk-grp-hd">
+        <input type="text" class="mk-gname" value="${esc(g.name)}" aria-label="Gruppenname">
+        <button type="button" class="ic" data-act="gup" ${gi === 0 ? 'disabled' : ''} title="Gruppe nach oben">↑</button>
+        <button type="button" class="ic" data-act="gdown" ${gi === draft.length - 1 ? 'disabled' : ''} title="Gruppe nach unten">↓</button>
+        <button type="button" class="ic" data-act="gdel" title="Gruppe entfernen">✕</button>
+      </div>
+      <div class="mk-items">${g.items.length ? g.items.map((it, ii) => {
+        const m = byId(it.id);
+        return `<div class="mk-item" data-i="${ii}">
+          <span class="nm${m ? '' : ' miss'}" title="${esc(m ? m.SecurityName : it.label)}">${esc(m ? m.SecurityName : it.label + ' – nicht gefunden')}<small>${esc(it.id)}</small></span>
+          <button type="button" class="ic" data-act="up" ${ii === 0 ? 'disabled' : ''} title="nach oben">↑</button>
+          <button type="button" class="ic" data-act="down" ${ii === g.items.length - 1 ? 'disabled' : ''} title="nach unten">↓</button>
+          <select data-act="move" aria-label="In Gruppe verschieben">${names.map((n, k) => `<option value="${k}"${k === gi ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+          <button type="button" class="ic" data-act="del" title="Entfernen">✕</button>
+        </div>`; }).join('') : '<div class="mk-empty">Noch keine Wertschriften in dieser Gruppe.</div>'}</div>
+      <div class="mk-add">
+        <input type="text" class="mk-addin" list="mkSecList" placeholder="Wertschrift hinzufügen: Name oder SecurityID" autocomplete="off">
+        <button type="button" data-act="add">+ Hinzufügen</button>
+      </div>
+    </div>`).join('') || '<div class="mk-empty">Keine Gruppen. Mit «+ Gruppe» anlegen.</div>';
+  }
+
+  function resolve(text){
+    const t = String(text || '').trim();
+    if (!t) return null;
+    const idm = t.match(/(?:^|·\s*)(\d+)\s*$/);
+    if (idm) return byId(idm[1]) || null;
+    const lc = t.toLowerCase();
+    return masterList.find(m => String(m.SecurityName).toLowerCase() === lc)
+        || (masterList.filter(m => String(m.SecurityName).toLowerCase().includes(lc)).length === 1 ? masterList.find(m => String(m.SecurityName).toLowerCase().includes(lc)) : null);
+  }
+
+  function open(){
+    draft = clone(homeGroups);
+    document.getElementById('mkSecList').innerHTML = masterList.slice()
+      .sort((a, b) => String(a.SecurityName).localeCompare(String(b.SecurityName), 'de'))
+      .map(m => `<option value="${esc(m.SecurityName)} · ${esc(m.SecurityID)}"></option>`).join('');
+    stateMsg(); render();
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  function close(){ if (typeof dlg.close === 'function') dlg.close(); else dlg.removeAttribute('open'); }
+
+  document.getElementById('mkSettingsBtn').addEventListener('click', open);
+  document.getElementById('mkClose').addEventListener('click', close);
+  document.getElementById('mkCancel').addEventListener('click', close);
+  document.getElementById('mkAddGroup').addEventListener('click', () => { draft.push({ name: 'Neue Gruppe', items: [] }); render(); const ins = box.querySelectorAll('.mk-gname'); const last = ins[ins.length - 1]; if (last) { last.focus(); last.select(); } });
+  document.getElementById('mkDefault').addEventListener('click', () => { draft = clone(DEFAULT_GROUPS); render(); setMsg('Standard-Auswahl geladen – mit «Speichern» übernehmen.'); });
+
+  box.addEventListener('input', e => {
+    const inp = e.target.closest('.mk-gname'); if (!inp) return;
+    draft[+inp.closest('.mk-grp').dataset.g].name = inp.value;
+  });
+  box.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.classList.contains('mk-addin')) { e.preventDefault(); e.target.closest('.mk-grp').querySelector('[data-act=add]').click(); }
+  });
+  box.addEventListener('change', e => {
+    const sel = e.target.closest('select[data-act=move]'); if (!sel) return;
+    const gi = +sel.closest('.mk-grp').dataset.g, ii = +sel.closest('.mk-item').dataset.i, to = +sel.value;
+    const [it] = draft[gi].items.splice(ii, 1); draft[to].items.push(it); render();
+  });
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const gEl = b.closest('.mk-grp'), gi = +gEl.dataset.g, items = draft[gi].items;
+    const ii = b.closest('.mk-item') ? +b.closest('.mk-item').dataset.i : -1;
+    const swap = (arr, a, c) => { [arr[a], arr[c]] = [arr[c], arr[a]]; };
+    switch (b.dataset.act) {
+      case 'gup': swap(draft, gi, gi - 1); break;
+      case 'gdown': swap(draft, gi, gi + 1); break;
+      case 'gdel': draft.splice(gi, 1); break;
+      case 'up': swap(items, ii, ii - 1); break;
+      case 'down': swap(items, ii, ii + 1); break;
+      case 'del': items.splice(ii, 1); break;
+      case 'add': {
+        const inp = gEl.querySelector('.mk-addin'), m = resolve(inp.value);
+        if (!m) { setMsg('Keine eindeutige Wertschrift gefunden für «' + inp.value + '». Bitte aus der Liste wählen.', 'err'); inp.focus(); return; }
+        if (draft.some(g => g.items.some(it => Number(it.id) === Number(m.SecurityID)))) { setMsg(m.SecurityName + ' ist schon ausgewählt.', 'warn'); return; }
+        items.push({ id: Number(m.SecurityID), label: m.SecurityName }); stateMsg();
+        render(); const again = box.querySelectorAll('.mk-grp')[gi]; if (again) again.querySelector('.mk-addin').focus();
+        return;
+      }
+    }
+    render();
+  });
+
+  saveBtn.addEventListener('click', async () => {
+    const groups = draft.map(g => ({ name: g.name.trim() || 'Gruppe', items: g.items }));
+    saveBtn.disabled = true; const label = saveBtn.textContent; saveBtn.textContent = 'Speichere…';
+    try {
+      await dbRun(
+        `INSERT INTO app_settings (SettingKey, SettingValue, modified_at) VALUES (?, ?, datetime('now'))
+         ON CONFLICT(SettingKey) DO UPDATE SET SettingValue = excluded.SettingValue, modified_at = excluded.modified_at`,
+        [HOME_SETTINGS_KEY, JSON.stringify({ version: 1, groups })]
+      );
+      homeGroups = groups; homeSettingsState = 'db';
+      close(); load();
+    } catch (e) {
+      setMsg('Speichern fehlgeschlagen: ' + e.message, 'err');
+    } finally {
+      saveBtn.textContent = label; saveBtn.disabled = homeSettingsState === 'missing-table';
+    }
+  });
+})();
 
 load();
 setInterval(load, REFRESH_MS);

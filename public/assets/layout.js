@@ -34,7 +34,7 @@
   var inEditors = EDITORS.some(function (it) { return it[0] === cur; });
 
   var brand = theme === 'erp'
-    ? '<a class="sd-brand" href="index.html">Munotstadt ERP – <span>Securities</span></a>'
+    ? '<a class="sd-brand" href="index.html">Munotstadt – <span>Securities</span></a>'
     : '<a class="sd-brand" href="index.html">Munotstadt <span>Security</span></a>';
   var themeBtn = '<button type="button" class="sd-theme" id="sdTheme" title="Layout-Variante wechseln">' +
     (theme === 'erp' ? 'Klassisch' : 'ERP-Look') + '</button>';
