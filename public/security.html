@@ -594,6 +594,7 @@
 </div>
 
 <script src="assets/db-data.js"></script>
+<script src="assets/select-search.js"></script>
 <script src="assets/data-history.js"></script>
 <script>
 function daysAgo(from, n){ const d = new Date(from); d.setDate(d.getDate()-n); return d; }
@@ -1875,6 +1876,7 @@ async function load(){
     if(!startId){ document.getElementById('detailName').textContent = 'Keine Securities vorhanden.'; return; }
     sel.value = startId;
     sel.onchange = () => { currentPriceRange='90D'; currentDistRange='24M'; loadSecurity(sel.value); };
+    SelectSearch.attach(sel, { placeholder: 'Security suchen: Name oder ID' });
     await loadSecurity(startId);
   } catch (e) {
     document.getElementById('detailName').textContent = 'Fehler: ' + e.message;
