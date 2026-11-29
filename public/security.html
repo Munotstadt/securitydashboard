@@ -183,9 +183,12 @@
   .master-form input, .master-form select{width:100%;font-family:'Inter',sans-serif;font-size:13px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:7px 8px;outline:none;}
   .master-form input:disabled{color:var(--muted);background:#EFF1F4;}
   .master-form input:focus, .master-form select:focus{border-color:var(--accent);}
-  .master-form .date-input-wrap{position:relative;}
-  .master-form .date-display{width:100%;box-sizing:border-box;cursor:pointer;background:var(--panel);}
-  .master-form .date-hidden{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer;}
+  .master-form .date-input-wrap{position:relative;display:flex;gap:4px;align-items:stretch;}
+  .master-form .date-display{flex:1;width:auto;min-width:0;box-sizing:border-box;}
+  .master-form .date-display.bad{border-color:var(--loss);background:#fef3f2;}
+  .master-form .date-pick{flex:none;width:36px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;}
+  .master-form .date-pick:hover{border-color:var(--accent);color:var(--accent);}
+  .master-form .date-hidden{position:absolute;right:0;bottom:0;width:36px;height:1px;opacity:0;border:0;padding:0;margin:0;pointer-events:none;}
   .master-form textarea.mf-textarea{width:100%;font-family:'Inter',sans-serif;font-size:13px;line-height:1.4;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:7px 8px;outline:none;resize:none;overflow:hidden;min-height:34px;}
   .master-form textarea.mf-textarea:focus{border-color:var(--accent);}
   @media (max-width:560px){
@@ -1313,23 +1316,61 @@ function renderMasterForm(master){
 // <input type="date"> transparently overlaid on top so tapping anywhere on
 // the field opens the platform date picker (works regardless of the
 // browser/OS locale format the native input would otherwise show).
+// Date field: typed (TT.MM.JJJJ, also 1.3.26 or 2026-03-01; empty = no date) or picked with the calendar button.
+// The ISO value lives in the hidden <input type="date" id=...>, which the save code reads.
+// (Before: a transparent date input over a read-only text field - Chrome opened no picker, so nothing could be changed.)
+const CAL_ICON = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="12" rx="2" fill="none" stroke="currentColor"/><path d="M1.5 6h13M5 1v3M11 1v3" stroke="currentColor"/></svg>';
 function renderDateField(id, label, isoValue){
   const display = isoValue ? fmtIsoDateDDMM(isoValue) : '';
   return `<div class="field">
-    <label>${label}</label>
+    <label for="${id}_display">${label}</label>
     <div class="date-input-wrap">
-      <input type="text" id="${id}_display" class="date-display" value="${display}" placeholder="TT.MM.JJJJ" readonly>
-      <input type="date" id="${id}" class="date-hidden" value="${isoValue||''}">
+      <input type="text" id="${id}_display" class="date-display" value="${display}" placeholder="TT.MM.JJJJ" autocomplete="off" inputmode="numeric">
+      <button type="button" class="date-pick" id="${id}_pick" title="Kalender">${CAL_ICON}</button>
+      <input type="date" id="${id}" class="date-hidden" value="${isoValue||''}" tabindex="-1" aria-hidden="true">
     </div>
   </div>`;
+}
+// '' -> '' (no date), valid -> 'yyyy-mm-dd', invalid -> null
+function parseDateInput(text){
+  const t = String(text || '').trim();
+  if(!t) return '';
+  let y, m, d, mt;
+  if((mt = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) { y = +mt[1]; m = +mt[2]; d = +mt[3]; }
+  else if((mt = t.match(/^(\d{1,2})[.\/](\d{1,2})[.\/](\d{2}|\d{4})$/))) { d = +mt[1]; m = +mt[2]; y = +mt[3]; if(y < 100) y += 2000; }
+  else if((mt = t.match(/^(\d{2})(\d{2})(\d{4})$/))) { d = +mt[1]; m = +mt[2]; y = +mt[3]; }
+  else return null;
+  const chk = new Date(y, m - 1, d);
+  if(chk.getFullYear() !== y || chk.getMonth() !== m - 1 || chk.getDate() !== d) return null;
+  return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
 }
 function wireDateField(id){
   const hidden = document.getElementById(id);
   const display = document.getElementById(id+'_display');
+  const pick = document.getElementById(id+'_pick');
   if(!hidden || !display) return;
+  const fromText = () => {
+    const iso = parseDateInput(display.value);
+    display.classList.toggle('bad', iso === null);
+    if(iso !== null) hidden.value = iso;
+    return iso;
+  };
+  display.addEventListener('input', fromText);
+  display.addEventListener('blur', () => { const iso = fromText(); if(iso) display.value = fmtIsoDateDDMM(iso); });
   hidden.addEventListener('change', () => {
     display.value = hidden.value ? fmtIsoDateDDMM(hidden.value) : '';
+    display.classList.remove('bad');
   });
+  if(pick) pick.addEventListener('click', () => {
+    try { if(typeof hidden.showPicker === 'function') { hidden.showPicker(); return; } } catch(e) {}
+    display.focus();   // no picker support: type the date
+  });
+}
+// true if every date field of the form holds a valid date or is empty
+function dateFieldsValid(ids){
+  const bad = ids.find(id => { const el = document.getElementById(id+'_display'); return el && parseDateInput(el.value) === null; });
+  if(bad){ const el = document.getElementById(bad+'_display'); el.classList.add('bad'); el.focus(); }
+  return !bad;
 }
 function autoGrowTextarea(el){
   el.style.height = 'auto';
@@ -1822,6 +1863,7 @@ document.getElementById('masterSave').addEventListener('click', async () => {
   const instrument = document.getElementById('mfInstrument').value || null;
   const sector = document.getElementById('mfSector').value || null;
   const portfolioGrouping = document.getElementById('mfPortfolioGrouping').value || null;
+  if (!dateFieldsValid(['mfDateLaunch','mfDateTerminated'])) { setQuickStatus('masterStatus','Datum ungültig: TT.MM.JJJJ oder leer','err'); return; }
   const dateLaunch = document.getElementById('mfDateLaunch').value || null;
   const dateTerminated = document.getElementById('mfDateTerminated').value || null;
   const status = document.getElementById('mfStatus').value || null;
