@@ -188,7 +188,7 @@
 
   <div class="section-title">Tasks</div>
   <div id="tasksWrap"><div class="empty">Loading…</div></div>
-  <p class="note">Bei wiederkehrenden Tasks (Month End / Annually) wird beim Erledigen automatisch das nächste Fälligkeitsdatum gesetzt. Überfällige Tasks sind rot, in den nächsten 7 Tagen fällige Tasks gelb markiert.</p>
+  <p class="note">Bei wiederkehrenden Tasks wird beim Erledigen automatisch das nächste Fälligkeitsdatum gesetzt: Annually = heute + 1 Jahr, Bi-Annual = heute + 2 Jahre, Month End = Ende des Folgemonats des bisherigen Fälligkeitsdatums. Überfällige Tasks sind rot, in den nächsten 7 Tagen fällige Tasks gelb markiert.</p>
 
   <div class="footer">
     <button class="toggle-btn" id="qualityCheckBtn">🔍 Run Security Quality Check Audit</button>
@@ -236,23 +236,7 @@ function nextSaturdayIso(dateIso){
 }
 
 function nextDueDate(currentDue, recurring){
-  const d = currentDue ? new Date(currentDue + 'T00:00:00') : new Date();
-  if(recurring === 'Bi-Annual'){
-    // Per spec: next due = today + 2 years (not based on the old due date).
-    const t = new Date(todayIso() + 'T00:00:00');
-    t.setFullYear(t.getFullYear() + 2);
-    return t.toISOString().slice(0,10);
-  }
-  if(recurring === 'Annually'){
-    d.setFullYear(d.getFullYear() + 1);
-    return d.toISOString().slice(0,10);
-  }
-  if(recurring === 'Month End'){
-    // Last day of the month *after* the current due month.
-    const nextMonthEnd = new Date(d.getFullYear(), d.getMonth() + 2, 0);
-    return nextMonthEnd.toISOString().slice(0,10);
-  }
-  return currentDue;
+  return nextRecurringDueDate(currentDue, recurring, todayIso());   // assets/db-data.js
 }
 
 const QC_TASKTYPE_ID = 139;
@@ -265,9 +249,7 @@ function nextDueDateForTask(task){
     return { next: nextDueDate(task.DateDue, task.Recurring), rollsForward: true };
   }
   if(isQualityCheck){
-    const t = new Date(todayIso() + 'T00:00:00');
-    t.setFullYear(t.getFullYear() + 2);
-    return { next: t.toISOString().slice(0,10), rollsForward: true };
+    return { next: isoAddYears(todayIso(), 2), rollsForward: true };
   }
   return { next: task.DateDue, rollsForward: false };
 }

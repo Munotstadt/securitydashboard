@@ -275,6 +275,28 @@ function nowZurichIsoDateString() {
   const p = zurichParts(new Date());
   return `${p.year}-${p.month}-${p.day}`;
 }
+// ============ Recurring tasks: next due date (tasks.html, security.html, index.html) ============
+// Pure arithmetic on 'yyyy-mm-dd' strings. (Date.toISOString() on a local midnight gave the PREVIOUS day in
+// Zurich, e.g. "Month End" November -> 29.11. instead of 30.11.)
+//   Annually  -> today + 1 year   (since 29.11.2026: counted from the completion day, no longer from the old due date)
+//   Bi-Annual -> today + 2 years
+//   Month End -> last day of the month after the current due month
+function isoAddYears(iso, n) {
+  const y = Number(iso.slice(0, 4)) + n, m = Number(iso.slice(5, 7)), d = Number(iso.slice(8, 10));
+  const lastDay = new Date(y, m, 0).getDate(); // 29.02. -> 28.02. in a non-leap year
+  return `${y}-${String(m).padStart(2, '0')}-${String(Math.min(d, lastDay)).padStart(2, '0')}`;
+}
+function nextRecurringDueDate(currentDue, recurring, todayIso) {
+  const today = todayIso || nowZurichIsoDateString();
+  if (recurring === 'Annually') return isoAddYears(today, 1);
+  if (recurring === 'Bi-Annual') return isoAddYears(today, 2);
+  if (recurring === 'Month End') {
+    const base = /^\d{4}-\d{2}/.test(currentDue || '') ? currentDue : today;
+    const end = new Date(Number(base.slice(0, 4)), Number(base.slice(5, 7)) + 1, 0); // last day of the following month
+    return `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
+  }
+  return currentDue;
+}
 // Parses "dd.mm.yyyy" OR ISO "yyyy-mm-dd" -> Date | null
 // (the collector writes ISO timestamps; manual entries use Swiss format)
 function parseSwissDate(str) {
