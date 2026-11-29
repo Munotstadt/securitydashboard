@@ -13,11 +13,12 @@ body{ padding:0 0 60px !important; display:block !important; }
 .sd-right{ display:flex; align-items:center; gap:6px; min-width:0; }
 .sd-nav{ display:flex; align-items:center; gap:2px; min-width:0; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
 .sd-nav::-webkit-scrollbar{ display:none; }
-.sd-nav a, .sd-toggle, .sd-logout{ font-family:'Inter',system-ui,sans-serif; font-size:13px; font-weight:500; color:var(--sd-ink);
+.sd-nav a, .sd-toggle, .sd-logout, .sd-theme{ font-family:'Inter',system-ui,sans-serif; font-size:13px; font-weight:500; color:var(--sd-ink);
   text-decoration:none; padding:7px 12px; border-radius:6px; border:0; background:none; cursor:pointer; white-space:nowrap; }
-.sd-nav a:hover, .sd-toggle:hover, .sd-dd.open > .sd-toggle, .sd-logout:hover{ background:var(--sd-grey-100); }
+.sd-nav a:hover, .sd-toggle:hover, .sd-dd.open > .sd-toggle, .sd-logout:hover, .sd-theme:hover{ background:var(--sd-grey-100); }
 .sd-nav a.active, .sd-dd.active-group > .sd-toggle{ background:var(--sd-ink); color:#fff; }
-.sd-logout{ color:var(--sd-grey-600); flex:none; }
+.sd-logout, .sd-theme{ color:var(--sd-grey-600); flex:none; }
+.sd-erp-only{ display:none !important; }
 .sd-menu{ position:fixed; display:none; flex-direction:column; min-width:190px; padding:4px; background:#fff;
   border:1px solid var(--sd-grey-300); border-radius:6px; box-shadow:0 6px 16px rgba(0,0,0,.12); z-index:1000; }
 .sd-menu.show{ display:flex; }
