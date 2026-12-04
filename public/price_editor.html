@@ -98,6 +98,7 @@
     <colgroup>
       <col style="width:auto">
       <col style="width:110px">
+      <col style="width:110px">
       <col style="width:170px">
       <col style="width:220px">
       <col style="width:44px">
@@ -105,11 +106,12 @@
     <thead><tr id="headerRow">
       <th data-sort="SecurityName">Security</th>
       <th data-sort="Price">Price</th>
+      <th data-sort="PriceAdj" title="Price_adjusted (split-/faktorbereinigt)">PriceAdj</th>
       <th data-sort="PriceDate">PriceDate</th>
       <th data-sort="Source">Source</th>
       <th></th>
     </tr></thead>
-    <tbody id="body"><tr><td colspan="5">Loading…</td></tr></tbody>
+    <tbody id="body"><tr><td colspan="6">Loading…</td></tr></tbody>
   </table>
   </div>
   <div class="status" id="status"></div>
@@ -175,7 +177,7 @@ async function applyDateFilter(){
     await ensurePriceIndex();
     const fromIso = activeDateFrom ? toIsoDate(activeDateFrom) : null;
     const toIso = activeDateTo ? toIsoDate(activeDateTo) : null;
-    let sql = 'SELECT id, SecurityID, Price, Price_date AS PriceDate, source AS Source FROM security_prices WHERE SecurityID=?';
+    let sql = 'SELECT id, SecurityID, Price, Price_adjusted AS PriceAdj, Price_date AS PriceDate, source AS Source FROM security_prices WHERE SecurityID=?';
     const params = [secId];
     if (fromIso) { sql += ' AND PriceDate >= ?'; params.push(fromIso); }
     if (toIso) { sql += ' AND PriceDate <= ?'; params.push(toIso + ' 23:59:59'); }
@@ -184,7 +186,7 @@ async function applyDateFilter(){
     rows = priceRows.map(r => ({ ...r, PriceDate: toIsoDateTime(parseSwissDateTime(r.PriceDate)) || r.PriceDate, _dirty:false, _new:false }));
     loadMode = 'range';
   } catch (e) {
-    document.getElementById('body').innerHTML = `<tr><td colspan="5">Error: ${e.message}</td></tr>`;
+    document.getElementById('body').innerHTML = `<tr><td colspan="6">Error: ${e.message}</td></tr>`;
     return;
   }
   renderAll(secId);
@@ -208,6 +210,7 @@ function renderRow(row, idx) {
   return `<tr data-idx="${idx}" class="${row._new?'new-row':''}">
     <td><select data-field="SecurityID">${secOptions(row.SecurityID)}</select></td>
     <td><input type="text" inputmode="decimal" class="amt-input" data-field="Price" value="${fmtPriceInput(row.Price)}"></td>
+    <td><input type="text" inputmode="decimal" class="amt-input" data-field="PriceAdj" value="${fmtPriceInput(row.PriceAdj)}" title="Price_adjusted"></td>
     <td><input type="text" data-field="PriceDate" value="${row.PriceDate||''}" placeholder="yyyy-mm-dd hh:mm:ss"></td>
     <td><input type="text" class="src-input" data-field="Source" value="${row.Source||''}" title="${row.Source||''}"></td>
     <td><button class="del-btn" data-del="${idx}">✕</button></td>
@@ -234,6 +237,7 @@ function compareRows(a, b, field) {
   switch (field) {
     case 'SecurityName': av = masterName(a.SecurityID); bv = masterName(b.SecurityID); return String(av).toLowerCase().localeCompare(String(bv).toLowerCase());
     case 'Price': return (Number(a.Price)||0) - (Number(b.Price)||0);
+    case 'PriceAdj': return (Number(a.PriceAdj)||0) - (Number(b.PriceAdj)||0);
     case 'PriceDate': return (parseSwissDateTime(a.PriceDate)||0) - (parseSwissDateTime(b.PriceDate)||0);
     default: av = a[field]||''; bv = b[field]||''; return String(av).toLowerCase().localeCompare(String(bv).toLowerCase());
   }
@@ -255,7 +259,7 @@ function renderAll(filterSecId=currentSecId) {
   if (!filterSecId) {
     // No security selected: show no prices at all (avoids loading/rendering the whole table).
     document.getElementById('countLine').textContent = 'Bitte zuerst eine Security auswählen.';
-    body.innerHTML = '<tr><td colspan="5">Bitte oben eine Security auswählen, um Preise zu laden.</td></tr>';
+    body.innerHTML = '<tr><td colspan="6">Bitte oben eine Security auswählen, um Preise zu laden.</td></tr>';
     addBtn.disabled = true;
     return;
   }
@@ -266,7 +270,7 @@ function renderAll(filterSecId=currentSecId) {
   const dateToEnd = activeDateTo ? new Date(activeDateTo.getFullYear(), activeDateTo.getMonth(), activeDateTo.getDate(), 23,59,59) : null;
 
   let filtered = rows.map((r,i)=>({r,i}))
-    .filter(({r}) => !search || (r.Source||'').toLowerCase().includes(search) || String(r.Price??'').toLowerCase().includes(search))
+    .filter(({r}) => !search || (r.Source||'').toLowerCase().includes(search) || String(r.Price??'').toLowerCase().includes(search) || String(r.PriceAdj??'').toLowerCase().includes(search))
     .filter(({r}) => { if(!dateFrom) return true; const dt = parseSwissDateTime(r.PriceDate); return dt && dt >= dateFrom; })
     .filter(({r}) => { if(!dateToEnd) return true; const dt = parseSwissDateTime(r.PriceDate); return dt && dt <= dateToEnd; });
 
@@ -285,16 +289,32 @@ function renderAll(filterSecId=currentSecId) {
   const loadedText = loadMode === 'range' ? `Geladen ${rows.length} (Zeitraum, kein Limit)` : `Geladen ${rows.length} (max ${PRICE_LOAD_LIMIT})`;
   document.getElementById('countLine').textContent = `${loadedText} · ${filtered.length} angezeigt${rangeText}`;
 
-  body.innerHTML = ordered.length ? ordered.map(({r,i}) => renderRow(r,i)).join('') : '<tr><td colspan="5">No entries.</td></tr>';
+  body.innerHTML = ordered.length ? ordered.map(({r,i}) => renderRow(r,i)).join('') : '<tr><td colspan="6">No entries.</td></tr>';
 
   body.querySelectorAll('input, select').forEach(el => {
     el.addEventListener('change', () => {
       const idx = Number(el.closest('tr').dataset.idx);
-      rows[idx][el.dataset.field] = el.value;
-      rows[idx]._dirty = true;
-      if (el.dataset.field === 'Price') {
+      const row = rows[idx];
+      const oldPrice = Number(row.Price);
+      row[el.dataset.field] = el.value;
+      row._dirty = true;
+      if (el.dataset.field === 'Price' || el.dataset.field === 'PriceAdj') {
         el.value = fmtPriceInput(el.value);
-        rows[idx][el.dataset.field] = el.value;
+        row[el.dataset.field] = el.value;
+      }
+      if (el.dataset.field === 'PriceAdj') row._adjEdited = true;
+      // Price changed and PriceAdj not edited by hand: keep the row's split ratio
+      // (old PriceAdj / old Price); rows without adjustment simply follow Price.
+      if (el.dataset.field === 'Price' && !row._adjEdited) {
+        const newPrice = Number(row.Price);
+        const oldAdj = Number(row.PriceAdj);
+        let adj = row.Price;
+        if (row.Price !== '' && !isNaN(newPrice) && oldPrice && !isNaN(oldAdj) && row.PriceAdj !== '' && row.PriceAdj != null) {
+          adj = String(+(newPrice * oldAdj / oldPrice).toPrecision(12));
+        }
+        row.PriceAdj = adj;
+        const adjEl = el.closest('tr').querySelector('[data-field="PriceAdj"]');
+        if (adjEl) adjEl.value = fmtPriceInput(adj);
       }
       if (el.dataset.field === 'Source') el.title = el.value;
     });
@@ -327,16 +347,16 @@ async function selectSecurity(secId) {
   loadMode = 'limit';
   if (!secId) { renderAll(''); return; }
   document.getElementById('countLine').textContent = 'Lade…';
-  document.getElementById('body').innerHTML = '<tr><td colspan="5">Loading…</td></tr>';
+  document.getElementById('body').innerHTML = '<tr><td colspan="6">Loading…</td></tr>';
   try {
     await ensurePriceIndex();
     const priceRows = await dbQuery(
-      'SELECT id, SecurityID, Price, Price_date AS PriceDate, source AS Source FROM security_prices WHERE SecurityID=? ORDER BY PriceDate DESC LIMIT ?',
+      'SELECT id, SecurityID, Price, Price_adjusted AS PriceAdj, Price_date AS PriceDate, source AS Source FROM security_prices WHERE SecurityID=? ORDER BY PriceDate DESC LIMIT ?',
       [secId, PRICE_LOAD_LIMIT]
     );
     rows = priceRows.map(r => ({ ...r, PriceDate: toIsoDateTime(parseSwissDateTime(r.PriceDate)) || r.PriceDate, _dirty:false, _new:false }));
   } catch (e) {
-    document.getElementById('body').innerHTML = `<tr><td colspan="5">Error: ${e.message}</td></tr>`;
+    document.getElementById('body').innerHTML = `<tr><td colspan="6">Error: ${e.message}</td></tr>`;
     return;
   }
   renderAll(secId);
@@ -362,7 +382,7 @@ async function load() {
     }
     if (new URLSearchParams(location.search).get('add') === '1') { document.getElementById('addBtn').click(); }
   } catch (e) {
-    document.getElementById('body').innerHTML = `<tr><td colspan="5">Error: ${e.message}</td></tr>`;
+    document.getElementById('body').innerHTML = `<tr><td colspan="6">Error: ${e.message}</td></tr>`;
   }
 }
 function setStatus(msg, cls) { const s = document.getElementById('status'); s.textContent = msg; s.className = 'status ' + (cls||''); }
@@ -384,7 +404,7 @@ document.querySelectorAll('#headerRow th[data-sort]').forEach(th => {
 
 document.getElementById('addBtn').addEventListener('click', () => {
   if (!currentSecId) { setStatus('Bitte zuerst eine Security auswählen.', 'error'); return; }
-  rows.push({ id:null, SecurityID: currentSecId, Price:'', PriceDate: toIsoDateTime(new Date()), Source:'manual', _dirty:true, _new:true });
+  rows.push({ id:null, SecurityID: currentSecId, Price:'', PriceAdj:'', PriceDate: toIsoDateTime(new Date()), Source:'manual', _dirty:true, _new:true });
   renderAll(currentSecId);
 });
 
@@ -398,14 +418,13 @@ document.getElementById('saveBtn').addEventListener('click', async () => {
     const isoDate = toIsoDateTime(parseSwissDateTime(r.PriceDate));
     if (r._new) {
       stmts.push({ sql:`INSERT INTO security_prices (SecurityID, Price, Price_adjusted, Price_date, source) VALUES (?,?,?,?,?)`,
-        args:[r.SecurityID, r.Price||null, r.Price||null, isoDate, r.Source] });
+        args:[r.SecurityID, r.Price||null, r.PriceAdj||r.Price||null, isoDate, r.Source] });
       newRowIdxs.push(i);
     } else {
-      // Keep an existing split adjustment: Price_adjusted follows the new Price with the row's current
-      // ratio (old Price_adjusted / old Price — SQLite evaluates the right-hand side on the old row).
-      // Rows without adjustment have ratio 1, so they stay Price_adjusted = Price as before.
-      stmts.push({ sql:`UPDATE security_prices SET SecurityID=?, Price=?, Price_adjusted=CASE WHEN Price IS NOT NULL AND Price <> 0 AND Price_adjusted IS NOT NULL THEN ? * (Price_adjusted / Price) ELSE ? END, Price_date=?, source=?, modified_at=datetime('now') WHERE id=?`,
-        args:[r.SecurityID, r.Price||null, r.Price||null, r.Price||null, isoDate, r.Source, r.id] });
+      // PriceAdj is shown/edited in its own column; when only Price was changed the client
+      // already carried PriceAdj along with the row's split ratio (see change handler).
+      stmts.push({ sql:`UPDATE security_prices SET SecurityID=?, Price=?, Price_adjusted=?, Price_date=?, source=?, modified_at=datetime('now') WHERE id=?`,
+        args:[r.SecurityID, r.Price||null, r.PriceAdj||r.Price||null, isoDate, r.Source, r.id] });
     }
   });
   for (const id of deleteQueue) stmts.push({ sql:`DELETE FROM security_prices WHERE id=?`, args:[id] });
@@ -418,7 +437,7 @@ document.getElementById('saveBtn').addEventListener('click', async () => {
     for (let ri=0; ri<stmts.length; ri++) {
       if (stmts[ri].sql.startsWith('INSERT')) { rows[newRowIdxs[seen++]].id = results[ri].lastInsertRowid; rows[newRowIdxs[seen-1]]._new = false; }
     }
-    rows.forEach(r => r._dirty=false);
+    rows.forEach(r => { r._dirty=false; r._adjEdited=false; });
     deleteQueue = [];
     renderAll(document.getElementById('filterSecurity').value);
     setStatus('Gespeichert ✓ ' + nowZurichString(), 'ok');
