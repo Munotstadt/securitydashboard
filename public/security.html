@@ -713,10 +713,12 @@ async function queryTieredPrices(secId){
   // small histories -> all rows; otherwise daily rows for the last ~5y + last row of each older
   // calendar month + the very first row. `total` carries the full row count so the caller flag
   // (priceHistoryTiered) can still be derived without a second query.
+  // Price = split-adjusted close (Price_adjusted) so the chart, returns, volatility and 52W range do
+  // not jump at a stock split; the latest row is never adjusted, so the current price is the raw one.
   const dailyCutoff = toIsoDate(daysAgo(new Date(), Math.round(PRICE_TIER_DAILY_YEARS*365.25) + 30));
   const rows = await dbQuery(
     `SELECT id, SecurityID, Price, PriceDate, Source, total FROM (
-       SELECT id, SecurityID, Price, Price_date AS PriceDate, source AS Source,
+       SELECT id, SecurityID, COALESCE(Price_adjusted, Price) AS Price, Price_date AS PriceDate, source AS Source,
               COUNT(*) OVER () AS total,
               ROW_NUMBER() OVER (ORDER BY Price_date ASC, id ASC) AS rn_first,
               ROW_NUMBER() OVER (PARTITION BY substr(Price_date, 1, 7) ORDER BY Price_date DESC, id DESC) AS rn_month
