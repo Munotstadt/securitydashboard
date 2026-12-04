@@ -401,8 +401,11 @@ document.getElementById('saveBtn').addEventListener('click', async () => {
         args:[r.SecurityID, r.Price||null, r.Price||null, isoDate, r.Source] });
       newRowIdxs.push(i);
     } else {
-      stmts.push({ sql:`UPDATE security_prices SET SecurityID=?, Price=?, Price_adjusted=?, Price_date=?, source=?, modified_at=datetime('now') WHERE id=?`,
-        args:[r.SecurityID, r.Price||null, r.Price||null, isoDate, r.Source, r.id] });
+      // Keep an existing split adjustment: Price_adjusted follows the new Price with the row's current
+      // ratio (old Price_adjusted / old Price — SQLite evaluates the right-hand side on the old row).
+      // Rows without adjustment have ratio 1, so they stay Price_adjusted = Price as before.
+      stmts.push({ sql:`UPDATE security_prices SET SecurityID=?, Price=?, Price_adjusted=CASE WHEN Price IS NOT NULL AND Price <> 0 AND Price_adjusted IS NOT NULL THEN ? * (Price_adjusted / Price) ELSE ? END, Price_date=?, source=?, modified_at=datetime('now') WHERE id=?`,
+        args:[r.SecurityID, r.Price||null, r.Price||null, r.Price||null, isoDate, r.Source, r.id] });
     }
   });
   for (const id of deleteQueue) stmts.push({ sql:`DELETE FROM security_prices WHERE id=?`, args:[id] });

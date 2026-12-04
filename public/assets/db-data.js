@@ -207,10 +207,14 @@ async function dbRun(sql, args = []) {
 // window, plus per security the latest row BEFORE the window (so stale/terminated securities
 // and far-back references still resolve). Price_date is ISO in D1, so string comparison is safe.
 // Cached compactly (arrays instead of objects) so it fits sessionStorage and is shared across pages.
+// `Price` here is the split-adjusted close (security_prices.Price_adjusted): these pages only show
+// prices and period returns, which must not jump at a stock split. The latest row is never adjusted
+// (adjustment only applies to rows before a split), so current prices are unaffected. Valuations
+// with quantities (worker CSV export) keep using the raw Price.
 async function dbRecentDailyPrices(daysBack = 420, ttlMs = 600000) {
   const cutoffDate = new Date(); cutoffDate.setDate(cutoffDate.getDate() - daysBack);
   const cutoff = toIsoDate(cutoffDate);
-  const key = DB_CACHE_PREFIX + 'RECENT_DAILY_' + daysBack;
+  const key = DB_CACHE_PREFIX + 'RECENT_DAILY_ADJ_' + daysBack;
   try {
     const raw = sessionStorage.getItem(key);
     if (raw) {
@@ -222,14 +226,14 @@ async function dbRecentDailyPrices(daysBack = 420, ttlMs = 600000) {
   } catch (e) {}
   const rows = await dbQuery(
     `WITH d AS (
-       SELECT SecurityID, Price, Price_date, source,
+       SELECT SecurityID, COALESCE(Price_adjusted, Price) AS Price, Price_date, source,
               ROW_NUMBER() OVER (PARTITION BY SecurityID, substr(Price_date, 1, 10) ORDER BY Price_date DESC, id DESC) AS rn
          FROM security_prices WHERE Price_date >= ?
      )
      SELECT SecurityID, Price, Price_date AS PriceDate, source AS Source FROM d WHERE rn = 1
      UNION ALL
      SELECT SecurityID, Price, Price_date AS PriceDate, source AS Source FROM (
-       SELECT SecurityID, Price, Price_date, source, MAX(Price_date) AS maxd
+       SELECT SecurityID, COALESCE(Price_adjusted, Price) AS Price, Price_date, source, MAX(Price_date) AS maxd
          FROM security_prices WHERE Price_date < ? GROUP BY SecurityID
      )`,
     [cutoff, cutoff]
