@@ -1,0 +1,16 @@
+// collector-worker-others-2143-utc (SNB, Raiffeisen, onvista).
+// Deploy: npx wrangler deploy -c collectors/others/wrangler.jsonc
+//
+// Bewusst NICHT gesetzt:
+//  - "triggers": ohne Angabe lässt wrangler den bestehenden Cron-Trigger unverändert
+//    (im Dashboard gepflegt). Wer ihn hier einträgt, überschreibt ihn.
+// "keep_vars": im Dashboard gesetzte Variablen bleiben beim Deploy erhalten.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "collector-worker-others-2143-utc",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-27",
+  "keep_vars": true,
+  "observability": { "enabled": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "securities", "database_id": "07edce2c-f7e2-48a5-a219-e48005579333" }]
+}

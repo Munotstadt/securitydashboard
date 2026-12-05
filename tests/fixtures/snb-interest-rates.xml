@@ -1,0 +1,315 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:cb="http://www.cbwiki.net/wiki/index.php/Specification_1.2/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" version="2.0">
+  <channel>
+    <atom:link href="https://www.snb.ch/public/rss/de/interestRates" rel="self" type="application/rss+xml" />
+    <title>Aktuelle Zinssätze</title>
+    <link>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</link>
+    <description>Schweizerische Nationalbank (SNB): CHF-Zinssätze am Tagesende</description>
+    <pubDate>Fri, 04 Dec 2026 12:08:53 GMT</pubDate>
+    <dc:date>2026-12-04T12:08:53Z</dc:date>
+    <dcterms:created>2026-12-05T04:49:04Z</dcterms:created>
+    <dcterms:license>https://www.snb.ch/de/srv/disclaimer</dcterms:license>
+    <dc:publisher>SNB</dc:publisher>
+    <dc:date>2026-12-05T04:49:04Z</dc:date>
+    <dc:rights>Copyright © Schweizerische Nationalbank, Zürich (Schweiz) 2026</dc:rights>
+    <item>
+      <title>CH: 0,629 R10 2026-12-04 SNB Rendite Bundesobligationen Eidgenossenschaft</title>
+      <link>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</link>
+      <description>Rendite Bundesobligationen Eidgenossenschaft / Kassazinssatz bei einer Laufzeit von 10 Jahren (2026-12-04T13:08:53+01:00)</description>
+      <pubDate>Fri, 04 Dec 2026 12:08:53 GMT</pubDate>
+      <guid>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</guid>
+      <dc:date>2026-12-04T12:08:53Z</dc:date>
+      <dc:language>de</dc:language>
+      <cb:statistics rdf:parseType="Resource">
+        <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Statistics" />
+        <cb:country>CH</cb:country>
+        <cb:institutionAbbrev>SNB</cb:institutionAbbrev>
+        <cb:interestRate rdf:parseType="Resource">
+          <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#InterestRate" />
+          <cb:observation rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Observation" />
+            <cb:value>0,629</cb:value>
+            <cb:unit>percent</cb:unit>
+            <cb:decimals>3</cb:decimals>
+          </cb:observation>
+          <cb:rateName>R10</cb:rateName>
+          <cb:rateType>Rendite Bundesobligationen Eidgenossenschaft / Kassazinssatz bei einer Laufzeit von 10 Jahren</cb:rateType>
+          <cb:observationPeriod rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#ObservationPeriod" />
+            <cb:frequency>daily</cb:frequency>
+            <cb:period>2026-12-04</cb:period>
+          </cb:observationPeriod>
+        </cb:interestRate>
+      </cb:statistics>
+    </item>
+<item>
+      <title>CH: 0,25 LSFF 2026-12-04 SNB Sondersatz (Engpassfinanzierungsfazilität)</title>
+      <link>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</link>
+      <description>Sondersatz (Engpassfinanzierungsfazilität) / gültig bis 12:00 Uhr des darauffolgenden Bankwerktages (2026-12-04T13:08:53+01:00)</description>
+      <pubDate>Fri, 04 Dec 2026 12:08:53 GMT</pubDate>
+      <guid>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</guid>
+      <dc:date>2026-12-04T12:08:53Z</dc:date>
+      <dc:language>de</dc:language>
+      <cb:statistics rdf:parseType="Resource">
+        <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Statistics" />
+        <cb:country>CH</cb:country>
+        <cb:institutionAbbrev>SNB</cb:institutionAbbrev>
+        <cb:interestRate rdf:parseType="Resource">
+          <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#InterestRate" />
+          <cb:observation rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Observation" />
+            <cb:value>0,25</cb:value>
+            <cb:unit>percent</cb:unit>
+            <cb:decimals>2</cb:decimals>
+          </cb:observation>
+          <cb:rateName>LSFF</cb:rateName>
+          <cb:rateType>Sondersatz (Engpassfinanzierungsfazilität) / gültig bis 12:00 Uhr des darauffolgenden Bankwerktages</cb:rateType>
+          <cb:observationPeriod rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#ObservationPeriod" />
+            <cb:frequency>daily</cb:frequency>
+            <cb:period>2026-12-04</cb:period>
+          </cb:observationPeriod>
+        </cb:interestRate>
+      </cb:statistics>
+    </item>
+<item>
+      <title>CH: 0,00 SNBLZ 2026-12-04 SNB SNB-Leitzins</title>
+      <link>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</link>
+      <description>SNB-Leitzins / gültig ab 04.12.2026 (2026-12-04T13:08:53+01:00)</description>
+      <pubDate>Fri, 04 Dec 2026 12:08:53 GMT</pubDate>
+      <guid>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</guid>
+      <dc:date>2026-12-04T12:08:53Z</dc:date>
+      <dc:language>de</dc:language>
+      <cb:statistics rdf:parseType="Resource">
+        <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Statistics" />
+        <cb:country>CH</cb:country>
+        <cb:institutionAbbrev>SNB</cb:institutionAbbrev>
+        <cb:interestRate rdf:parseType="Resource">
+          <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#InterestRate" />
+          <cb:observation rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Observation" />
+            <cb:value>0,00</cb:value>
+            <cb:unit>percent</cb:unit>
+            <cb:decimals>2</cb:decimals>
+          </cb:observation>
+          <cb:rateName>SNBLZ</cb:rateName>
+          <cb:rateType>SNB-Leitzins / gültig ab 20.06.2025</cb:rateType>
+          <cb:observationPeriod rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#ObservationPeriod" />
+            <cb:frequency>daily</cb:frequency>
+            <cb:period>2026-12-04</cb:period>
+          </cb:observationPeriod>
+        </cb:interestRate>
+      </cb:statistics>
+    </item>
+<item>
+      <title>CH: 0,00 SNBGIRO1 2026-12-04 SNB Zinssatz auf Sichtguthaben bis zur Limite</title>
+      <link>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</link>
+      <description>Zinssatz auf Sichtguthaben bis zur Limite / gültig ab 04.12.2026 (2026-12-04T13:08:53+01:00)</description>
+      <pubDate>Fri, 04 Dec 2026 12:08:53 GMT</pubDate>
+      <guid>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</guid>
+      <dc:date>2026-12-04T12:08:53Z</dc:date>
+      <dc:language>de</dc:language>
+      <cb:statistics rdf:parseType="Resource">
+        <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Statistics" />
+        <cb:country>CH</cb:country>
+        <cb:institutionAbbrev>SNB</cb:institutionAbbrev>
+        <cb:interestRate rdf:parseType="Resource">
+          <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#InterestRate" />
+          <cb:observation rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Observation" />
+            <cb:value>0,00</cb:value>
+            <cb:unit>percent</cb:unit>
+            <cb:decimals>2</cb:decimals>
+          </cb:observation>
+          <cb:rateName>SNBGIRO1</cb:rateName>
+          <cb:rateType>Zinssatz auf Sichtguthaben bis zur Limite / gültig ab 20.06.2025</cb:rateType>
+          <cb:observationPeriod rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#ObservationPeriod" />
+            <cb:frequency>daily</cb:frequency>
+            <cb:period>2026-12-04</cb:period>
+          </cb:observationPeriod>
+        </cb:interestRate>
+      </cb:statistics>
+    </item>
+<item>
+      <title>CH: -0,25 SNBGIRO2 2026-12-04 SNB Zinssatz auf Sichtguthaben über der Limite</title>
+      <link>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</link>
+      <description>Zinssatz auf Sichtguthaben über der Limite / gültig ab 04.12.2026 (2026-12-04T13:08:53+01:00)</description>
+      <pubDate>Fri, 04 Dec 2026 12:08:53 GMT</pubDate>
+      <guid>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</guid>
+      <dc:date>2026-12-04T12:08:53Z</dc:date>
+      <dc:language>de</dc:language>
+      <cb:statistics rdf:parseType="Resource">
+        <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Statistics" />
+        <cb:country>CH</cb:country>
+        <cb:institutionAbbrev>SNB</cb:institutionAbbrev>
+        <cb:interestRate rdf:parseType="Resource">
+          <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#InterestRate" />
+          <cb:observation rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Observation" />
+            <cb:value>-0,25</cb:value>
+            <cb:unit>percent</cb:unit>
+            <cb:decimals>2</cb:decimals>
+          </cb:observation>
+          <cb:rateName>SNBGIRO2</cb:rateName>
+          <cb:rateType>Zinssatz auf Sichtguthaben über der Limite / gültig ab 20.06.2025</cb:rateType>
+          <cb:observationPeriod rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#ObservationPeriod" />
+            <cb:frequency>daily</cb:frequency>
+            <cb:period>2026-12-04</cb:period>
+          </cb:observationPeriod>
+        </cb:interestRate>
+      </cb:statistics>
+    </item>
+<item>
+      <title>CH: 25 Discount 2023-04-13 SNB Zinsabschlag in Basispunkten</title>
+      <link>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</link>
+      <description>Zinsabschlag in Basispunkten / basis point (2026-12-04T13:08:53+01:00)</description>
+      <pubDate>Fri, 04 Dec 2026 12:08:53 GMT</pubDate>
+      <guid>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</guid>
+      <dc:date>2026-12-04T12:08:53Z</dc:date>
+      <dc:language>de</dc:language>
+      <cb:statistics rdf:parseType="Resource">
+        <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Statistics" />
+        <cb:country>CH</cb:country>
+        <cb:institutionAbbrev>SNB</cb:institutionAbbrev>
+        <cb:interestRate rdf:parseType="Resource">
+          <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#InterestRate" />
+          <cb:observation rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Observation" />
+            <cb:value>25</cb:value>
+            <cb:unit>basis point</cb:unit>
+            <cb:decimals>0</cb:decimals>
+          </cb:observation>
+          <cb:rateName>Discount</cb:rateName>
+          <cb:rateType>Zinsabschlag in Basispunkten / basis point</cb:rateType>
+          <cb:observationPeriod rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#ObservationPeriod" />
+            <cb:frequency>daily</cb:frequency>
+            <cb:period>2026-12-04</cb:period>
+          </cb:observationPeriod>
+        </cb:interestRate>
+      </cb:statistics>
+    </item>
+<item>
+      <title>CH: 13,5 SNBFBF 2026-12-04 SNB Faktor für die Limite</title>
+      <link>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</link>
+      <description>Faktor für die Limite / gültig ab 04.12.2026 (2026-12-04T13:08:53+01:00)</description>
+      <pubDate>Fri, 04 Dec 2026 12:08:53 GMT</pubDate>
+      <guid>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</guid>
+      <dc:date>2026-12-04T12:08:53Z</dc:date>
+      <dc:language>de</dc:language>
+      <cb:statistics rdf:parseType="Resource">
+        <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Statistics" />
+        <cb:country>CH</cb:country>
+        <cb:institutionAbbrev>SNB</cb:institutionAbbrev>
+        <cb:interestRate rdf:parseType="Resource">
+          <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#InterestRate" />
+          <cb:observation rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Observation" />
+            <cb:value>13,5</cb:value>
+            <cb:unit>factor</cb:unit>
+            <cb:decimals>3</cb:decimals>
+          </cb:observation>
+          <cb:rateName>SNBFBF</cb:rateName>
+          <cb:rateType>Faktor für die Limite / gültig ab 01.08.2026</cb:rateType>
+          <cb:observationPeriod rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#ObservationPeriod" />
+            <cb:frequency>daily</cb:frequency>
+            <cb:period>2026-12-04</cb:period>
+          </cb:observationPeriod>
+        </cb:interestRate>
+      </cb:statistics>
+    </item>
+<item>
+      <title>CH: 0,627 R10 2026-12-03 SNB Rendite Bundesobligationen Eidgenossenschaft</title>
+      <link>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</link>
+      <description>Rendite Bundesobligationen Eidgenossenschaft / Kassazinssatz bei einer Laufzeit von 10 Jahren (2026-12-04T13:08:53+01:00)</description>
+      <pubDate>Fri, 04 Dec 2026 12:08:53 GMT</pubDate>
+      <guid>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</guid>
+      <dc:date>2026-12-04T12:08:53Z</dc:date>
+      <dc:language>de</dc:language>
+      <cb:statistics rdf:parseType="Resource">
+        <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Statistics" />
+        <cb:country>CH</cb:country>
+        <cb:institutionAbbrev>SNB</cb:institutionAbbrev>
+        <cb:interestRate rdf:parseType="Resource">
+          <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#InterestRate" />
+          <cb:observation rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Observation" />
+            <cb:value>0,627</cb:value>
+            <cb:unit>percent</cb:unit>
+            <cb:decimals>3</cb:decimals>
+          </cb:observation>
+          <cb:rateName>R10</cb:rateName>
+          <cb:rateType>Rendite Bundesobligationen Eidgenossenschaft / Kassazinssatz bei einer Laufzeit von 10 Jahren</cb:rateType>
+          <cb:observationPeriod rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#ObservationPeriod" />
+            <cb:frequency>daily</cb:frequency>
+            <cb:period>2026-12-03</cb:period>
+          </cb:observationPeriod>
+        </cb:interestRate>
+      </cb:statistics>
+    </item>
+<item>
+      <title>CH: 0,25 LSFF 2026-12-03 SNB Sondersatz (Engpassfinanzierungsfazilität)</title>
+      <link>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</link>
+      <description>Sondersatz (Engpassfinanzierungsfazilität) / gültig bis 12:00 Uhr des darauffolgenden Bankwerktages (2026-12-04T13:08:53+01:00)</description>
+      <pubDate>Fri, 04 Dec 2026 12:08:53 GMT</pubDate>
+      <guid>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</guid>
+      <dc:date>2026-12-04T12:08:53Z</dc:date>
+      <dc:language>de</dc:language>
+      <cb:statistics rdf:parseType="Resource">
+        <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Statistics" />
+        <cb:country>CH</cb:country>
+        <cb:institutionAbbrev>SNB</cb:institutionAbbrev>
+        <cb:interestRate rdf:parseType="Resource">
+          <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#InterestRate" />
+          <cb:observation rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Observation" />
+            <cb:value>0,25</cb:value>
+            <cb:unit>percent</cb:unit>
+            <cb:decimals>2</cb:decimals>
+          </cb:observation>
+          <cb:rateName>LSFF</cb:rateName>
+          <cb:rateType>Sondersatz (Engpassfinanzierungsfazilität) / gültig bis 12:00 Uhr des darauffolgenden Bankwerktages</cb:rateType>
+          <cb:observationPeriod rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#ObservationPeriod" />
+            <cb:frequency>daily</cb:frequency>
+            <cb:period>2026-12-03</cb:period>
+          </cb:observationPeriod>
+        </cb:interestRate>
+      </cb:statistics>
+    </item>
+<item>
+      <title>CH: -0,04 SARH 2026-12-03 SNB SARON</title>
+      <link>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</link>
+      <description>SARON / Fixing Handelsschluss (2026-12-04T13:08:53+01:00)</description>
+      <pubDate>Fri, 04 Dec 2026 12:08:53 GMT</pubDate>
+      <guid>https://www.snb.ch/de/srv/current_interest_exchange_rates#t00</guid>
+      <dc:date>2026-12-04T12:08:53Z</dc:date>
+      <dc:language>de</dc:language>
+      <cb:statistics rdf:parseType="Resource">
+        <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Statistics" />
+        <cb:country>CH</cb:country>
+        <cb:institutionAbbrev>SNB</cb:institutionAbbrev>
+        <cb:interestRate rdf:parseType="Resource">
+          <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#InterestRate" />
+          <cb:observation rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#Observation" />
+            <cb:value>-0,04</cb:value>
+            <cb:unit>percent</cb:unit>
+            <cb:decimals>2</cb:decimals>
+          </cb:observation>
+          <cb:rateName>SARH</cb:rateName>
+          <cb:rateType>SARON / Fixing Handelsschluss</cb:rateType>
+          <cb:observationPeriod rdf:parseType="Resource">
+            <rdf:type rdf:resource="http://www.cbwiki.net/wiki/index.php/RSS-CB_1.2_RDF_Schema#ObservationPeriod" />
+            <cb:frequency>daily</cb:frequency>
+            <cb:period>2026-12-03</cb:period>
+          </cb:observationPeriod>
+        </cb:interestRate>
+      </cb:statistics>
+    </item>
+</rdf:RDF>
