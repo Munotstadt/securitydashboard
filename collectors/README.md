@@ -1,6 +1,6 @@
 # Collector-Worker
 
-Die Collector-Worker laufen als eigene Cloudflare-Worker und schreiben direkt in D1 `securities`. Die Yahoo-Collector werden aus diesem Repo per Wrangler deployt (siehe unten). `collector-worker-master`, `collector-worker-others-*` und `cleanup-prices-weekly` sind hier nicht enthalten und werden weiterhin im Dashboard gepflegt.
+Die Collector-Worker laufen als eigene Cloudflare-Worker und schreiben direkt in D1 `securities`. Die Yahoo-Collector werden aus diesem Repo per Wrangler deployt (siehe unten). `collector-worker-master` und `cleanup-prices-weekly` sind hier nicht enthalten und werden weiterhin im Dashboard gepflegt.
 
 ## Yahoo-Collector (`yahoo/worker.js`)
 
@@ -54,3 +54,26 @@ Hinweise:
 - Die einmalige Datenkorrektur `fix-gbp-pence-prices.sql` wurde am 2026-11-02 in D1 ausgeführt.
 
 Tests: `npm test` (`tests/yahoo-collector.test.mjs`).
+
+## Others-Collector (`others/worker.js`)
+
+Worker `collector-worker-others-2143-utc`, Collector-ID 3 (`Collector_Other`). Holt Kurse/Zinssätze aus verschiedenen Quellen; welche Funktion verwendet wird, bestimmt der `SecurityName` (Registry `FETCHERS`):
+
+| SecurityName | Quelle |
+|---|---|
+| Rendite Bundesobligationen Eidgenossenschaft 10 Jahre (%) | SNB RSS-Feed Zinssätze, `R10` |
+| SARON | SNB RSS-Feed Zinssätze, `SARH` (SARON Fixing Handelsschluss des Vortags, 2 Nachkommastellen) |
+| STOXX Europe 600 EUR NR | onvista API |
+| Raiffeisen Winterthur Hypothek 1/5/10/15 Jahr Zinssatz | Raiffeisen API |
+| Raiffeisen Futura II (Vorsorge / Samantha) | boerse.raiffeisen.ch (HTML) |
+| Gold Vreneli (CHF 20) | boerse.raiffeisen.ch (HTML, Ankaufspreis) |
+
+SNB-Feed: `https://www.snb.ch/public/rss/de/interestRates`. Genauere SARON-Werte (6 Nachkommastellen) gibt es im SNB-Datenportal (`data.snb.ch`, Cube `zirepo`, Reihe `H0`), dort aber erst mit rund 10 Tagen Verzögerung.
+
+Deploy vom PC (Cron-Trigger bleibt im Dashboard):
+
+```bash
+npx wrangler deploy -c collectors/others/wrangler.jsonc
+```
+
+Tests: `tests/others-collector.test.mjs`.
