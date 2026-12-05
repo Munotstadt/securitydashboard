@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OIS Rates</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#fff;--panel:#F7F8FA;--line:#E3E6EA;--text:#1A1D22;--muted:#767E8A;--accent:#E30613;--gain:#1F8A6E;--loss:#C0293D; }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;}
+  .board{width:100%;}
+  .eyebrow{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+  .status{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);}
+  .toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0 12px;}
+  .btn{font-family:'IBM Plex Mono',monospace;font-size:12px;padding:6px 12px;border-radius:3px;border:1px solid var(--line);background:#fff;color:var(--muted);cursor:pointer;text-decoration:none;}
+  .btn:hover{color:var(--text);border-color:var(--muted);}
+  .btn.active{color:var(--text);font-weight:600;border-color:var(--accent);background:rgba(227,6,19,0.06);}
+  .tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:4px;}
+  table{border-collapse:collapse;width:100%;font-size:13px;}
+  th,td{padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap;}
+  th{font-weight:600;text-align:right;background:var(--panel);vertical-align:bottom;}
+  th:first-child,td:first-child{text-align:left;}
+  td{text-align:right;font-family:'IBM Plex Mono',monospace;}
+  td:first-child{font-family:'Inter',sans-serif;}
+  tbody tr:last-child td{border-bottom:0;}
+  th .sub{display:block;font-weight:400;font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-top:2px;}
+  th.ccy{cursor:pointer;}
+  th.ccy:hover,th.ccy.sel{color:var(--accent);}
+  .na{color:var(--muted);}
+  .note{font-size:12px;color:var(--muted);margin:10px 0 0;}
+  .err{color:var(--loss);font-family:'IBM Plex Mono',monospace;font-size:12px;margin:12px 0;}
+  h2{font-family:'Space Grotesk',sans-serif;font-size:1.05rem;font-weight:600;margin:28px 0 8px;}
+  #detail{display:none;}
+</style>
+<link rel="stylesheet" href="assets/layout.css">
+</head>
+<body>
+<script src="assets/layout.js"></script>
+<div class="board">
+  <div class="eyebrow">
+    <div class="brand"><h1>OIS Rates</h1><span>Overnight-Index-Swapsätze nach Laufzeit · fester Satz gegen den Overnight-Satz</span></div>
+    <div class="status" id="status">Lade…</div>
+  </div>
+  <div class="toolbar">
+    <button type="button" class="btn active" id="btnStd">Standard-Laufzeiten</button>
+    <button type="button" class="btn" id="btnAll">Alle Laufzeiten</button>
+    <span style="flex:1"></span>
+    <button type="button" class="btn" id="btnRefresh" title="Cache umgehen und neu laden">Neu laden</button>
+    <a class="btn" href="/api/ois-rates?raw=1" target="_blank" rel="noopener">Rohdaten (JSON)</a>
+  </div>
+  <div class="err" id="err" hidden></div>
+  <div class="tbl-wrap"><table id="matrix"><thead></thead><tbody></tbody></table></div>
+  <p class="note">Quelle: <a href="https://rateindex.pages.dev/rates.html" target="_blank" rel="noopener">rateindex.pages.dev</a> (aus DTCC-Swapmeldungen und Eurex-Kursen), im Worker 1 Stunde zwischengespeichert. Währung anklicken für die ganze Kurve.</p>
+
+  <div id="detail">
+    <h2 id="detailTitle"></h2>
+    <div class="tbl-wrap"><table id="detailTbl">
+      <thead><tr><th>Laufzeit</th><th>Satz</th><th>Discount-Faktor</th><th>Trades</th><th>Quelle</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+</div>
+<script>
+(function () {
+  var STD = [1, 2, 3, 5, 7, 10, 20, 30];
+  var data = null, showAll = false, selected = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var pct = function (v) { return v == null ? '<span class="na">–</span>' : v.toFixed(2) + '%'; };
+  var fmtDate = function (d) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || '');
+    return m ? m[3] + '.' + m[2] + '.' + m[1] : (d || '');
+  };
+  var label = function (p) {
+    if (p.years >= 1 && Math.abs(p.years - Math.round(p.years)) < 1e-9) return Math.round(p.years) + (Math.round(p.years) === 1 ? ' Jahr' : ' Jahre');
+    return p.tenor;
+  };
+  var same = function (a, b) { return Math.abs(a - b) < 1e-6; };
+
+  function render() {
+    var curves = data.currencies;
+    var rows = [];
+    curves.forEach(function (c) { c.points.forEach(function (p) {
+      if (!rows.some(function (r) { return same(r.years, p.years); })) rows.push(p);
+    }); });
+    rows.sort(function (a, b) { return a.years - b.years; });
+    if (!showAll) rows = STD.map(function (y) { return rows.find(function (r) { return same(r.years, y); }) || { years: y, tenor: y + 'Y' }; });
+
+    $('matrix').tHead.innerHTML = '<tr><th>Laufzeit</th>' + curves.map(function (c) {
+      return '<th class="ccy' + (c.currency === selected ? ' sel' : '') + '" data-ccy="' + esc(c.currency) + '">' +
+        esc(c.currency) + ' ' + esc(c.index) + '<span class="sub">' + esc(fmtDate(c.asOf)) + '</span></th>';
+    }).join('') + '</tr>';
+    $('matrix').tBodies[0].innerHTML = rows.map(function (r) {
+      return '<tr><td>' + esc(label(r)) + '</td>' + curves.map(function (c) {
+        var p = c.points.find(function (q) { return same(q.years, r.years); });
+        return '<td>' + pct(p && p.rate) + '</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('th.ccy'), function (th) {
+      th.addEventListener('click', function () { selected = selected === th.dataset.ccy ? null : th.dataset.ccy; render(); });
+    });
+    renderDetail();
+  }
+
+  function renderDetail() {
+    var c = selected && data.currencies.find(function (x) { return x.currency === selected; });
+    $('detail').style.display = c ? 'block' : 'none';
+    if (!c) return;
+    $('detailTitle').textContent = c.currency + ' ' + c.index + (c.asOf ? ' · ' + fmtDate(c.asOf) : '');
+    $('detailTbl').tBodies[0].innerHTML = c.points.map(function (p) {
+      return '<tr><td>' + esc(p.tenor) + '</td><td>' + pct(p.rate) + '</td><td>' +
+        (p.df == null ? '<span class="na">–</span>' : p.df.toFixed(6)) + '</td><td>' +
+        (p.trades == null ? '<span class="na">–</span>' : p.trades) + '</td><td>' + esc(p.source || '') + '</td></tr>';
+    }).join('');
+  }
+
+  async function load(refresh) {
+    $('status').textContent = 'Lade…';
+    $('err').hidden = true;
+    try {
+      var res = await fetch('/api/ois-rates' + (refresh ? '?refresh=1' : ''), { credentials: 'same-origin' });
+      var j = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(j.error || ('HTTP ' + res.status));
+      if (!j.currencies || !j.currencies.length) throw new Error('Keine Kurven in der Antwort – Format mit «Rohdaten (JSON)» prüfen.');
+      data = j;
+      render();
+      $('status').textContent = j.currencies.length + ' Währungen · abgerufen ' + new Date(j.fetchedAt).toLocaleString('de-CH');
+    } catch (e) {
+      $('status').textContent = '';
+      $('err').textContent = 'Fehler: ' + e.message;
+      $('err').hidden = false;
+    }
+  }
+
+  $('btnStd').addEventListener('click', function () { showAll = false; $('btnStd').classList.add('active'); $('btnAll').classList.remove('active'); if (data) render(); });
+  $('btnAll').addEventListener('click', function () { showAll = true; $('btnAll').classList.add('active'); $('btnStd').classList.remove('active'); if (data) render(); });
+  $('btnRefresh').addEventListener('click', function () { load(true); });
+  load(false);
+})();
+</script>
+<script src="assets/improvements-button.js" data-app="securitydashboard"></script>
+</body>
+</html>
