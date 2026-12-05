@@ -11,8 +11,7 @@ Browser ──► security.munot.app ──► Cloudflare Access (Google-Login)
 | Pfad | Inhalt |
 |---|---|
 | `public/` | Seiten + `assets/db-data.js` (DB-Zugriff über `POST /api/db`, Cache, Datums-/Währungshelfer) |
-| `src/worker.js` | API: `/api/db` (SELECT/INSERT/UPDATE/DELETE als Batch = Transaktion), `/api/securityprices.csv`, `/api/ois-rates`, `/api/me`; prüft das Access-JWT |
-| `src/ois.js` | `/api/ois-rates`: OIS-Swapkurven (SOFR, SONIA, €STR, TONA, SARON …) von rateindex.pages.dev, normalisiert (Satz in %), 1 h Edge-Cache; `?ccy=CHF`, `?refresh=1`, `?raw=1` (Upstream-JSON unverändert). Seite: `public/ois.html` |
+| `src/worker.js` | API: `/api/db` (SELECT/INSERT/UPDATE/DELETE als Batch = Transaktion), `/api/securityprices.csv`, `/api/me`; prüft das Access-JWT |
 | `wrangler.jsonc` | Worker-Konfiguration (Assets, D1-Binding, Custom Domain, Access-Variablen) |
 | `tools/access-import/` | Lokales Download-Skript für den MS-Access-Import (Service Token) |
 | `migrations/` | D1-Schema-Dokumentation (Schemaänderungen nur hier, nicht aus dem Browser) |

@@ -21,7 +21,7 @@
   if (/[?&]embed=1(&|$)/.test(location.search)) { document.documentElement.classList.add('sd-embed'); return; }
   var MAIN = [
     ['index.html', 'Home'], ['dashboard.html', 'Dashboard'], ['listing.html', 'Listing'],
-    ['analyser.html', 'Analyser'], ['asset_comparison.html', 'Comparison'], ['ois.html', 'OIS Rates'], ['tasks.html', 'Tasks']
+    ['analyser.html', 'Analyser'], ['asset_comparison.html', 'Comparison'], ['tasks.html', 'Tasks']
   ];
   var EDITORS = [
     ['master_editor.html', 'Master Data'], ['price_editor.html', 'Prices'],
