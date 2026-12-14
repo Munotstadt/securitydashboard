@@ -65,6 +65,8 @@
   table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px;}
   th{text-align:left;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 6px;border-bottom:1px solid var(--line);}
   th.num{text-align:right;}
+  th.sortable{cursor:pointer;user-select:none;}
+  th.sortable:hover{color:var(--accent);}
   td{padding:8px 6px;border-bottom:1px solid var(--line);}
   td.num,td.price,td.time{font-family:'IBM Plex Mono',monospace;text-align:right;white-space:nowrap;}
   td.chg{font-family:'IBM Plex Mono',monospace;text-align:right;font-size:13px;}
@@ -413,7 +415,7 @@
     <div class="pie-row" id="manualAllocPies"><div class="chart-empty">Loading…</div></div>
     <div class="table-wrap" id="manualAllocTableWrap" style="margin-top:14px;">
     <table id="manualAllocTable">
-      <thead><tr><th>Asset Class</th><th>Subclass</th><th>Region</th><th>Sub-Region</th><th>Country</th><th>Sub-Security</th><th>Sector</th><th>Currency Risk</th><th class="num">Weight %</th></tr></thead>
+      <thead><tr><th>Asset Class</th><th>Subclass</th><th>Region</th><th>Sub-Region</th><th>Country</th><th>Sub-Security</th><th>Sector</th><th>Currency Risk</th><th class="num sortable" id="thManualWeight" title="Nach Weight sortieren (Klick: absteigend → aufsteigend → ursprünglich)">Weight % <span id="manualWSortInd"></span></th></tr></thead>
       <tbody id="manualAllocBody"></tbody>
     </table>
     </div>
@@ -2185,15 +2187,30 @@ async function loadManualAllocation(secId){
     const m = mm ? masterAll.find(x => String(x.SecurityID) === mm[1]) : null;
     return m ? `<a class="sub-link" href="security.html?id=${escA(m.SecurityID)}" target="_blank" rel="noopener">${escA(m.SecurityName)}</a>` : escA(v);
   };
-  body.innerHTML = rows.map(r => `<tr>
-    <td>${escA(r.AssetClass)}</td><td>${escA(r.SubCategory)}</td><td>${escA(r.Region)}</td><td>${escA(r.SubRegion)}</td><td>${escA(r.Country)}</td>
-    <td>${subCell(r.SubSecurity)}</td><td>${escA(r.Sector)}</td><td>${escA(r.CurrencyRisk)}</td><td class="num">${Number(r.Weight).toFixed(2)}</td>
-  </tr>`).join('');
+  manualAllocRows = rows; manualAllocSubCell = subCell;
+  renderManualAllocBody();
   const sum = rows.reduce((s,r) => s+Number(r.Weight||0), 0);
   const newest = rows.reduce((m,r) => (r.modified_at_utc > m ? r.modified_at_utc : m), '');
   const okSum = Math.round(sum*100) === 10000;
   meta.innerHTML = `Summe ${sum.toFixed(2)} %${okSum ? '' : ' <span style="color:#C0293D;">⚠ ≠ 100 %</span>'}${newest ? ` · zuletzt geändert ${escA(newest)} UTC` : ''}`;
 }
+
+// Weight-% sorting of the manual allocation table: 0 = original order (AllocationID), -1 = desc, 1 = asc.
+let manualAllocRows = [], manualAllocSubCell = v => v, manualWSortDir = 0;
+function renderManualAllocBody(){
+  const escA = v => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  const rows = manualWSortDir === 0 ? manualAllocRows
+    : [...manualAllocRows].sort((a,b) => manualWSortDir * (Number(a.Weight||0) - Number(b.Weight||0)));
+  document.getElementById('manualAllocBody').innerHTML = rows.map(r => `<tr>
+    <td>${escA(r.AssetClass)}</td><td>${escA(r.SubCategory)}</td><td>${escA(r.Region)}</td><td>${escA(r.SubRegion)}</td><td>${escA(r.Country)}</td>
+    <td>${manualAllocSubCell(r.SubSecurity)}</td><td>${escA(r.Sector)}</td><td>${escA(r.CurrencyRisk)}</td><td class="num">${Number(r.Weight).toFixed(2)}</td>
+  </tr>`).join('');
+  document.getElementById('manualWSortInd').textContent = manualWSortDir === -1 ? '▼' : manualWSortDir === 1 ? '▲' : '';
+}
+document.getElementById('thManualWeight').addEventListener('click', () => {
+  manualWSortDir = manualWSortDir === 0 ? -1 : manualWSortDir === -1 ? 1 : 0;
+  renderManualAllocBody();
+});
 
 function renderFundSection(assetClassRows, sectorRows, holdingRows){
   const asOfEl = document.getElementById('fundDataAsOf');
