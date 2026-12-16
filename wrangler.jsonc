@@ -49,7 +49,8 @@
   // Wrangler vererbt Bindings/Vars nicht an Environments, deshalb stehen sie hier noch einmal.
   //
   // Schutz: Auf workers.dev gilt die Access-App von security.munot.app NICHT. Im Cloudflare-Dashboard
-  // beim Worker "security" -> Settings -> Domains & Routes -> workers.dev -> "Cloudflare Access" aktivieren
+  // beim Worker "security" -> Settings -> Domains & Routes -> workers.dev -> "Cloudflare Access" aktivieren,
+  // Login-Methode "One-time PIN" (Code per E-Mail, kein Google), Policy nur auf die eigene E-Mail-Adresse,
   // und die dort erzeugte AUD unten als ACCESS_AUD eintragen. Bis dahin antwortet /api/* mit 503
   // (fail closed): die Seiten laden, aber ohne Daten.
   // ---------------------------------------------------------------------------

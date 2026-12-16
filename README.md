@@ -25,7 +25,8 @@ Push auf den verbundenen Branch → Cloudflare Workers Builds (`npx wrangler dep
 `wrangler.jsonc` enthält das Environment `workersdev`: derselbe Code und dieselben D1-Datenbanken als eigener Worker `security` unter **https://security.ph-gnaedinger.workers.dev**. Daten sind dadurch immer identisch mit security.munot.app.
 
 1. Workers Builds: für den Worker `security` dasselbe Repo/Branch verbinden, Deploy-Befehl `npx wrangler deploy --env workersdev` (oder einmalig lokal ausführen).
-2. Worker `security` → Settings → Domains & Routes → workers.dev → **Cloudflare Access aktivieren** (Google-Login).
+2. Zero Trust → Settings → Authentication → Login methods: **One-time PIN** hinzufügen (falls noch nicht vorhanden).
+   Dann Worker `security` → Settings → Domains & Routes → workers.dev → **Cloudflare Access aktivieren**. In der erzeugten Access-App als Login-Methode nur **One-time PIN** zulassen und die Policy auf die eigene E-Mail-Adresse beschränken. Login: E-Mail eingeben, 6-stelliger Code kommt per Mail (kein Google, kein Passwort).
 3. Die AUD dieser neuen Access-App in `wrangler.jsonc` unter `env.workersdev.vars.ACCESS_AUD` eintragen. Bis dahin antwortet `/api/*` mit 503 (fail closed).
 
 ## Wichtige Eigenheiten
