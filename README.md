@@ -21,8 +21,15 @@ Browser ──► security.munot.app ──► Cloudflare Access (Google-Login)
 ## Deployment
 Push auf den verbundenen Branch → Cloudflare Workers Builds (`npx wrangler deploy`). Keine Tokens in GitHub; D1 ist per Binding angebunden, Secrets liegen nur in Cloudflare.
 
+## Synchrone Kopie auf workers.dev
+`wrangler.jsonc` enthält das Environment `workersdev`: derselbe Code und dieselben D1-Datenbanken als eigener Worker `security` unter **https://security.ph-gnaedinger.workers.dev**. Daten sind dadurch immer identisch mit security.munot.app.
+
+1. Workers Builds: für den Worker `security` dasselbe Repo/Branch verbinden, Deploy-Befehl `npx wrangler deploy --env workersdev` (oder einmalig lokal ausführen).
+2. Worker `security` → Settings → Domains & Routes → workers.dev → **Cloudflare Access aktivieren** (Google-Login).
+3. Die AUD dieser neuen Access-App in `wrangler.jsonc` unter `env.workersdev.vars.ACCESS_AUD` eintragen. Bis dahin antwortet `/api/*` mit 503 (fail closed).
+
 ## Wichtige Eigenheiten
 - **D1 erlaubt max. 100 Parameter pro Statement.** Für `IN (…)`-Listen `dbQueryIn()` verwenden (chunked, eine Round-Trip).
 - **Kurstabelle** (`security_prices`): Spalten `Price`, `Price_adjusted` (NOT NULL), `Price_date`, `source`. Die Seiten lesen per Alias (`Price_date AS PriceDate`, `source AS Source`) und schreiben mit D1-Namen. Eindeutig ist `(SecurityID, Price_date, source)`.
 - Die Collector-Worker (`collector-worker-*`) und `cleanup-prices-weekly` schreiben direkt in D1 und sind von diesem Repo unabhängig.
-- `workers_dev` und Preview-URLs sind aus: sonst wäre der Worker an Access vorbei erreichbar. Die API prüft das Access-JWT zusätzlich selbst und antwortet 503, solange `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` fehlen.
+- Beim Haupt-Worker sind `workers_dev` und Preview-URLs aus: sonst wäre der Worker an Access vorbei erreichbar. Die API prüft das Access-JWT zusätzlich selbst und antwortet 503, solange `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` fehlen.
