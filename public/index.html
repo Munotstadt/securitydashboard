@@ -87,19 +87,28 @@
 
   /* settings dialog (both themes) */
   dialog#mkDlg{border:1px solid var(--line);border-radius:10px;padding:0;width:min(780px,96vw);max-height:90vh;background:#fff;color:var(--text);box-shadow:0 12px 40px rgba(16,24,40,.35);}
+  dialog#tkDlg{border:1px solid var(--line);border-radius:10px;padding:0;width:min(780px,96vw);max-height:90vh;background:#fff;color:var(--text);box-shadow:0 12px 40px rgba(16,24,40,.35);}
   dialog#mkDlg::backdrop{background:rgba(16,24,40,.35);}
+  dialog#tkDlg::backdrop{background:rgba(16,24,40,.35);}
   #mkForm{display:flex;flex-direction:column;max-height:90vh;}
+  #tkForm{display:flex;flex-direction:column;max-height:90vh;}
   .mk-hd{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);}
   .mk-hd h2{font-size:16px;margin:0;flex:1;}
   .mk-bd{padding:12px 16px;overflow:auto;flex:1;min-height:0;background:var(--bg);}
   .mk-ft{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line);}
   .mk-ft .sp{flex:1;}
   #mkForm button{font:inherit;font-size:13px;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);cursor:pointer;}
+  #tkForm button{font:inherit;font-size:13px;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);cursor:pointer;}
   #mkForm button:hover:not(:disabled){border-color:var(--accent);color:var(--accent);}
+  #tkForm button:hover:not(:disabled){border-color:var(--accent);color:var(--accent);}
   #mkForm button:disabled{opacity:.45;cursor:default;}
+  #tkForm button:disabled{opacity:.45;cursor:default;}
   #mkForm button.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  #tkForm button.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
   #mkForm button.ic{padding:3px 8px;min-width:30px;}
+  #tkForm button.ic{padding:3px 8px;min-width:30px;}
   #mkForm input, #mkForm select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);min-width:0;}
+  #tkForm input, #tkForm select{font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);min-width:0;}
   .mk-msg{font-size:13px;margin-bottom:10px;min-height:0;}
   .mk-msg.warn{background:#fffaeb;border:1px solid #fedf89;color:#93370d;border-radius:6px;padding:6px 10px;}
   .mk-msg.err{background:#fef3f2;border:1px solid #fecdca;color:#b42318;border-radius:6px;padding:6px 10px;}
@@ -115,6 +124,13 @@
   .mk-add{display:flex;gap:6px;align-items:center;}
   .mk-add input{flex:1;}
   .mk-empty{color:var(--muted);font-size:13px;padding:4px 0;}
+  .tk-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;padding:6px 0;}
+  .tk-row small{color:var(--muted);}
+  .tk-row input[type=number]{width:90px;}
+  .tk-sub{font-size:13px;font-weight:600;margin:10px 0 2px;}
+  .tk-types{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:2px 12px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px;}
+  .tk-types label{display:flex;align-items:center;gap:6px;font-size:13px;padding:3px 0;}
+  .tk-info{color:var(--muted);font-size:13px;}
   @media (max-width:600px){ .mk-item select{max-width:96px;} }
 </style>
 <link rel="stylesheet" href="assets/layout.css">
@@ -122,8 +138,35 @@
 <body>
 <script src="assets/layout.js"></script>
 <div class="board">
-  <div class="section-title">Tasks</div>
+  <div class="mk-head">
+    <div class="section-title mk-title">Tasks</div>
+    <span class="tk-info" id="tkInfo"></span>
+    <span class="mk-spacer"></span>
+    <button type="button" class="mk-settings-btn" id="tkSettingsBtn">⚙ Settings</button>
+  </div>
   <div id="taskTeaserWrap"><div class="empty">Loading…</div></div>
+
+  <dialog id="tkDlg">
+    <form id="tkForm" method="dialog">
+      <div class="mk-hd"><h2>Tasks · Settings</h2><button type="button" class="ic" id="tkClose" title="Schliessen">✕</button></div>
+      <div class="mk-bd">
+        <div class="mk-msg" id="tkMsg"></div>
+        <div class="tk-sub">Welche offenen Tasks anzeigen?</div>
+        <label class="tk-row"><input type="checkbox" id="tkOverdue"> Überfällig (Fälligkeit heute oder früher)</label>
+        <label class="tk-row">Fällig in den nächsten <input type="number" id="tkDays" min="0" max="3650" step="1"> Tagen <small>(0 = keine kommenden)</small></label>
+        <label class="tk-row"><input type="checkbox" id="tkNoDate"> Ohne Fälligkeitsdatum</label>
+        <div class="tk-sub">Task-Typen <small style="font-weight:400;color:var(--muted)">(keiner angehakt = alle)</small></div>
+        <div class="tk-types" id="tkTypes"><span class="mk-empty">Loading…</span></div>
+        <label class="tk-row">Höchstens <input type="number" id="tkMax" min="0" max="500" step="1"> Tasks anzeigen <small>(0 = alle)</small></label>
+      </div>
+      <div class="mk-ft">
+        <button type="button" id="tkDefault" title="Standard: überfällig + nächste 10 Tage, alle Typen (erst mit Speichern übernommen)">Standard laden</button>
+        <span class="sp"></span>
+        <button type="button" id="tkCancel">Abbrechen</button>
+        <button type="button" class="primary" id="tkSave">Speichern</button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="mk-head">
     <div class="section-title mk-title">Markets</div>
@@ -316,44 +359,153 @@ async function load(){
   }
 }
 
+// ============ Tasks teaser (configurable: ⚙ Settings, stored in D1 app_settings 'home.tasks') ============
+// {"version":1,"overdue":true,"days":10,"noDate":false,"types":[<TaskTypeID>...],"max":0}
+const TASK_SETTINGS_KEY = 'home.tasks';
+const TASK_DEFAULTS = { overdue: true, days: 10, noDate: false, types: [], max: 0 };
+let taskSettings = { ...TASK_DEFAULTS }, taskSettingsState = null, taskSettingsError = '';
+function cleanTaskSettings(o){
+  o = o && typeof o === 'object' ? o : {};
+  const int = (v, d, lo, hi) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
+  return {
+    overdue: o.overdue !== undefined ? !!o.overdue : TASK_DEFAULTS.overdue,
+    days: int(o.days, TASK_DEFAULTS.days, 0, 3650),
+    noDate: !!o.noDate,
+    types: Array.isArray(o.types) ? [...new Set(o.types.map(Number).filter(Number.isFinite))] : [],
+    max: int(o.max, 0, 0, 500),
+  };
+}
+async function loadTaskSettings(){
+  try {
+    const rows = await dbQuery('SELECT SettingValue FROM app_settings WHERE SettingKey = ?', [TASK_SETTINGS_KEY], 0);
+    if (rows.length) { taskSettings = cleanTaskSettings(JSON.parse(rows[0].SettingValue)); taskSettingsState = 'db'; }
+    else { taskSettings = { ...TASK_DEFAULTS }; taskSettingsState = 'default'; }
+  } catch (e) {
+    taskSettings = { ...TASK_DEFAULTS };
+    taskSettingsState = /no such table/i.test(e.message) ? 'missing-table' : 'error';
+    taskSettingsError = e.message;
+  }
+}
+function taskSettingsSummary(s){
+  const parts = [];
+  if (s.overdue) parts.push('überfällig');
+  if (s.days > 0) parts.push(`nächste ${s.days} Tage`);
+  if (s.noDate) parts.push('ohne Datum');
+  if (!parts.length) parts.push('nichts ausgewählt');
+  if (s.types.length) parts.push(`${s.types.length} Typ${s.types.length > 1 ? 'en' : ''}`);
+  return parts.join(' · ');
+}
+function isoPlusDays(iso, n){ const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+
 async function loadTaskTeaser(){
   const wrap = document.getElementById('taskTeaserWrap');
+  const esc = ErpCards.esc;
   try{
-    
+    if (!taskSettingsState) await loadTaskSettings();
+    const s = taskSettings;
+    document.getElementById('tkInfo').textContent = taskSettingsSummary(s);
     const rows = await dbQuery(
-      `SELECT TaskID, TaskName, SecurityID, DateDue FROM security_tasks WHERE Completed = 0`, [], 0
+      `SELECT TaskID, TaskName, SecurityID, DateDue, TaskTypeID FROM security_tasks WHERE Completed = 0`, [], 0
     );
     const todayIso = (typeof nowZurichIsoDateString === 'function') ? nowZurichIsoDateString()
       : (typeof zurichParts === 'function' ? (() => { const p = zurichParts(new Date()); return `${p.year}-${p.month}-${p.day}`; })() : new Date().toISOString().slice(0,10));
-    const cutoff = (() => { const d = new Date(todayIso + 'T00:00:00'); d.setDate(d.getDate()+10); return d.toISOString().slice(0,10); })();
+    const cutoff = isoPlusDays(todayIso, s.days);
     const secNameById = new Map(secListForTasks.map(m => [String(m.SecurityID), m.SecurityName]));
+    const dueOf = (t) => t.DateDue ? String(t.DateDue).slice(0, 10) : '';
 
-    const due = rows.filter(t => t.DateDue && t.DateDue <= cutoff).sort((a,b) => a.DateDue.localeCompare(b.DateDue));
-    if(!due.length){ wrap.innerHTML = '<div class="empty">Keine überfälligen oder in den nächsten 10 Tagen fälligen Tasks.</div>'; return; }
+    const all = rows.filter(t => {
+      if (s.types.length && !s.types.includes(Number(t.TaskTypeID))) return false;
+      const d = dueOf(t);
+      if (!d) return s.noDate;
+      if (d <= todayIso) return s.overdue;
+      return s.days > 0 && d <= cutoff;
+    }).sort((a, b) => {
+      const da = dueOf(a), db = dueOf(b);
+      if (!da || !db) return da ? -1 : db ? 1 : 0;   // tasks without a date last
+      return da.localeCompare(db);
+    });
+    if(!all.length){ wrap.innerHTML = `<div class="empty">Keine offenen Tasks für die gewählten Einstellungen (${esc(taskSettingsSummary(s))}).</div>`; return; }
+    const due = s.max > 0 ? all.slice(0, s.max) : all;
 
     const rowsHtml = due.map(t => {
       // "Heute oder älter" = red; everything else neutral (no amber warning tier here).
-      const overdue = t.DateDue <= todayIso;
+      const d = dueOf(t);
+      const overdue = !!d && d <= todayIso;
       const dueCls = overdue ? 'overdue' : '';
       const secName = secNameById.get(String(t.SecurityID));
-      const m = String(t.DateDue).match(/^(\d{4})-(\d{2})-(\d{2})/);
-      const dueFmt = m ? `${m[3]}.${m[2]}.${m[1]}` : t.DateDue;
+      const m = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      const dueFmt = m ? `${m[3]}.${m[2]}.${m[1]}` : (d || 'ohne Datum');
       const detailHref = t.SecurityID ? `security.html?id=${encodeURIComponent(t.SecurityID)}#securityTasksSection` : 'tasks.html';
       return `<div class="task-teaser-row">
-        <input type="checkbox" class="task-teaser-check" data-toggle-taskid="${t.TaskID}">
+        <input type="checkbox" class="task-teaser-check" data-toggle-taskid="${esc(t.TaskID)}">
         <a class="task-teaser-link" href="${detailHref}">
-          <div class="task-teaser-name">${t.TaskName || '—'}</div>
-          ${secName ? `<div class="task-teaser-sub">${secName}</div>` : ''}
+          <div class="task-teaser-name">${esc(t.TaskName || '—')}</div>
+          ${secName ? `<div class="task-teaser-sub">${esc(secName)}</div>` : ''}
         </a>
-        <a class="task-teaser-due ${dueCls}" href="${detailHref}">${overdue ? 'überfällig · ' : ''}${dueFmt}</a>
+        <a class="task-teaser-due ${dueCls}" href="${detailHref}">${overdue ? 'überfällig · ' : ''}${esc(dueFmt)}</a>
       </div>`;
     }).join('');
 
-    wrap.innerHTML = `<div class="task-teaser-list">${rowsHtml}</div><div class="task-teaser-footer"><a href="tasks.html">Alle Tasks ansehen →</a></div>`;
+    const more = all.length > due.length ? `${due.length} von ${all.length} angezeigt · ` : '';
+    wrap.innerHTML = `<div class="task-teaser-list">${rowsHtml}</div><div class="task-teaser-footer"><a href="tasks.html">${more}Alle Tasks ansehen →</a></div>`;
   }catch(e){
-    wrap.innerHTML = `<div class="empty">Tasks konnten nicht geladen werden (${e.message}).</div>`;
+    wrap.innerHTML = `<div class="empty">Tasks konnten nicht geladen werden (${esc(e.message)}).</div>`;
   }
 }
+
+// ============ Tasks settings dialog ============
+(function(){
+  const dlg = document.getElementById('tkDlg'), msg = document.getElementById('tkMsg'), saveBtn = document.getElementById('tkSave');
+  const f = { overdue: document.getElementById('tkOverdue'), days: document.getElementById('tkDays'), noDate: document.getElementById('tkNoDate'), max: document.getElementById('tkMax'), types: document.getElementById('tkTypes') };
+  const esc = ErpCards.esc;
+  let typeOpts = [];
+  function setMsg(t, cls){ msg.textContent = t || ''; msg.className = 'mk-msg' + (cls ? ' ' + cls : ''); }
+  function fill(s){
+    f.overdue.checked = s.overdue; f.days.value = s.days; f.noDate.checked = s.noDate; f.max.value = s.max;
+    const known = new Set(typeOpts.map(o => Number(o.ParameterID)));
+    const opts = typeOpts.concat(s.types.filter(id => !known.has(id)).map(id => ({ ParameterID: id, ParameterName: 'Typ ' + id })));
+    f.types.innerHTML = opts.length
+      ? opts.map(o => `<label><input type="checkbox" value="${esc(o.ParameterID)}"${s.types.includes(Number(o.ParameterID)) ? ' checked' : ''}> ${esc(o.ParameterName)}</label>`).join('')
+      : '<span class="mk-empty">Keine Task-Typen gefunden.</span>';
+  }
+  function read(){
+    return cleanTaskSettings({
+      overdue: f.overdue.checked, days: f.days.value, noDate: f.noDate.checked, max: f.max.value,
+      types: [...f.types.querySelectorAll('input:checked')].map(i => Number(i.value)),
+    });
+  }
+  async function open(){
+    setMsg(''); saveBtn.disabled = false;
+    if (!taskSettingsState) await loadTaskSettings();
+    try { typeOpts = await dbParameterOptions('security_tasks', 'TaskType'); } catch (e) { typeOpts = []; setMsg('Task-Typen konnten nicht geladen werden: ' + e.message, 'warn'); }
+    fill(taskSettings);
+    if (taskSettingsState === 'missing-table') { setMsg('Die Tabelle app_settings gibt es in D1 noch nicht (migrations/0010_app_settings.sql). Bis dahin gilt der Standard und Speichern ist gesperrt.', 'warn'); saveBtn.disabled = true; }
+    else if (taskSettingsState === 'error') setMsg('Gespeicherte Einstellungen konnten nicht gelesen werden: ' + taskSettingsError, 'warn');
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
+  }
+  function close(){ if (typeof dlg.close === 'function') dlg.close(); else dlg.removeAttribute('open'); }
+  document.getElementById('tkSettingsBtn').addEventListener('click', open);
+  document.getElementById('tkClose').addEventListener('click', close);
+  document.getElementById('tkCancel').addEventListener('click', close);
+  document.getElementById('tkDefault').addEventListener('click', () => { fill({ ...TASK_DEFAULTS }); setMsg('Standard geladen – mit Speichern übernehmen.'); });
+  saveBtn.addEventListener('click', async () => {
+    const s = read();
+    saveBtn.disabled = true; const label = saveBtn.textContent; saveBtn.textContent = 'Speichere…';
+    try {
+      await dbRun(
+        `INSERT INTO app_settings (SettingKey, SettingValue, modified_at) VALUES (?, ?, datetime('now'))
+         ON CONFLICT(SettingKey) DO UPDATE SET SettingValue = excluded.SettingValue, modified_at = excluded.modified_at`,
+        [TASK_SETTINGS_KEY, JSON.stringify({ version: 1, ...s })]
+      );
+      taskSettings = s; taskSettingsState = 'db';
+      close(); loadTaskTeaser();
+    } catch (e) {
+      setMsg('Speichern fehlgeschlagen: ' + e.message, 'err');
+    } finally {
+      saveBtn.textContent = label; saveBtn.disabled = taskSettingsState === 'missing-table';
+    }
+  });
+})();
 
 document.getElementById('taskTeaserWrap').addEventListener('change', async (e) => {
   const cb = e.target.closest('[data-toggle-taskid]');

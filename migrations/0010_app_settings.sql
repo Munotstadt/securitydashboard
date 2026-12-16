@@ -1,6 +1,8 @@
 -- 0010: app_settings – Einstellungen der Seiten als Schlüssel/Wert (JSON), gemeinsam für alle Geräte.
 -- Erste Verwendung: Home (index.html) → Markets → ⚙ Settings, Schlüssel 'home.markets':
 --   {"version":1,"groups":[{"name":"Currency","items":[{"id":897789,"label":"EUR"}, ...]}, ...]}
+-- Weiterer Schlüssel: 'home.tasks' (Home → Tasks → ⚙ Settings), keine Migration nötig, Zeile entsteht beim ersten Speichern:
+--   {"version":1,"overdue":true,"days":10,"noDate":false,"types":[<TaskTypeID>...],"max":0}
 -- Die Seite liest/schreibt die Zeile über /api/db (INSERT … ON CONFLICT DO UPDATE). Solange die Tabelle fehlt,
 -- zeigt index.html die fest eingebaute Standard-Auswahl und sperrt «Speichern».
 -- Ausführen in D1 "securities" (Konsole oder `wrangler d1 execute securities --remote --file=migrations/0010_app_settings.sql`).
