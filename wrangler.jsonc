@@ -40,7 +40,7 @@
   // ACCESS_AUD: comma-separated, one AUD per Access application (custom domain, workers.dev).
   "vars": {
     "ACCESS_TEAM_DOMAIN": "team8155.cloudflareaccess.com",
-    "ACCESS_AUD": "a1b34efd135ac032cfcc1dbbc8668a7e25db29218451fe31c4135e5fe495c14f"
+    "ACCESS_AUD": "a1b34efd135ac032cfcc1dbbc8668a7e25db29218451fe31c4135e5fe495c14f,357733e42e9df2d80dbf7197f435c2619872960d21901bbd097afccf0c63ae86"
   },
 
   "observability": { "enabled": true }
