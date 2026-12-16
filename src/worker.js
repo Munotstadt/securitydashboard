@@ -11,7 +11,8 @@
 // As defence in depth every /api/* request additionally has its Access JWT
 // verified here (signature, issuer, audience, expiry). Configure via
 // wrangler.jsonc vars: ACCESS_TEAM_DOMAIN, ACCESS_AUD. Without them the API
-// fails closed (503).
+// fails closed (503). ACCESS_AUD may list several audiences, comma-separated:
+// one per Access application (security.munot.app and the workers.dev URL).
 
 const MAX_STATEMENTS = 200;
 const MAX_SQL_LENGTH = 20000;
@@ -197,8 +198,9 @@ async function verifyAccess(request, env) {
 
   const team = String(env.ACCESS_TEAM_DOMAIN).replace(/^https?:\/\//, '').replace(/\/+$/, '');
   const aud = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+  const allowed = String(env.ACCESS_AUD).split(',').map((a) => a.trim()).filter(Boolean);
   const now = Math.floor(Date.now() / 1000);
-  if (header.alg !== 'RS256' || payload.iss !== `https://${team}` || !aud.includes(env.ACCESS_AUD) || !payload.exp || payload.exp < now) {
+  if (header.alg !== 'RS256' || payload.iss !== `https://${team}` || !aud.some((a) => allowed.includes(a)) || !payload.exp || payload.exp < now) {
     return json({ error: 'unauthorized' }, 401);
   }
 
