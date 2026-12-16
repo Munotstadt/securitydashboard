@@ -21,16 +21,14 @@ Browser ──► security.munot.app ──► Cloudflare Access (Google-Login)
 ## Deployment
 Push auf den verbundenen Branch → Cloudflare Workers Builds (`npx wrangler deploy`). Keine Tokens in GitHub; D1 ist per Binding angebunden, Secrets liegen nur in Cloudflare.
 
-## Synchrone Kopie auf workers.dev
-`wrangler.jsonc` enthält das Environment `workersdev`: derselbe Code und dieselben D1-Datenbanken als eigener Worker `security` unter **https://security.ph-gnaedinger.workers.dev**. Daten sind dadurch immer identisch mit security.munot.app.
+## Zweite Adresse auf workers.dev
+Derselbe Worker ist zusätzlich unter **https://securitydashboard.ph-gnaedinger.workers.dev** erreichbar (`workers_dev: true`). Weil es derselbe Worker ist, sind Code und Daten immer identisch.
 
-1. Workers Builds: für den Worker `security` dasselbe Repo/Branch verbinden, Deploy-Befehl `npx wrangler deploy --env workersdev` (oder einmalig lokal ausführen).
-2. Zero Trust → Settings → Authentication → Login methods: **One-time PIN** hinzufügen (falls noch nicht vorhanden).
-   Dann Worker `security` → Settings → Domains & Routes → workers.dev → **Cloudflare Access aktivieren**. In der erzeugten Access-App als Login-Methode nur **One-time PIN** zulassen und die Policy auf die eigene E-Mail-Adresse beschränken. Login: E-Mail eingeben, 6-stelliger Code kommt per Mail (kein Google, kein Passwort).
-3. Die AUD dieser neuen Access-App in `wrangler.jsonc` unter `env.workersdev.vars.ACCESS_AUD` eintragen. Bis dahin antwortet `/api/*` mit 503 (fail closed).
+- Die workers.dev-Adresse hat eine eigene Access-App (Worker → Domains → workers.dev → Access). Login-Methode: **One-time PIN** (Code per E-Mail), Policy nur auf die eigene E-Mail-Adresse.
+- `ACCESS_AUD` in `wrangler.jsonc` enthält die AUDs beider Access-Apps, durch Komma getrennt. Fehlt die AUD der workers.dev-App, lädt die Seite dort, aber ohne Daten (401).
 
 ## Wichtige Eigenheiten
 - **D1 erlaubt max. 100 Parameter pro Statement.** Für `IN (…)`-Listen `dbQueryIn()` verwenden (chunked, eine Round-Trip).
 - **Kurstabelle** (`security_prices`): Spalten `Price`, `Price_adjusted` (NOT NULL), `Price_date`, `source`. Die Seiten lesen per Alias (`Price_date AS PriceDate`, `source AS Source`) und schreiben mit D1-Namen. Eindeutig ist `(SecurityID, Price_date, source)`.
 - Die Collector-Worker (`collector-worker-*`) und `cleanup-prices-weekly` schreiben direkt in D1 und sind von diesem Repo unabhängig.
-- Beim Haupt-Worker sind `workers_dev` und Preview-URLs aus: sonst wäre der Worker an Access vorbei erreichbar. Die API prüft das Access-JWT zusätzlich selbst und antwortet 503, solange `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` fehlen.
+- Preview-URLs sind aus, weil sie keine Access-App haben und der Worker sonst an Access vorbei erreichbar wäre. workers.dev ist an, aber nur mit eigener Access-App. Die API prüft das Access-JWT zusätzlich selbst und antwortet 503, solange `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` fehlen.

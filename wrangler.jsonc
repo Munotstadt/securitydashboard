@@ -4,9 +4,11 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-10-01",
 
-  // Only reachable via the custom domain (behind Cloudflare Access).
-  // workers.dev / preview URLs would bypass Access, so they stay off.
-  "workers_dev": false,
+  // Two URLs, both behind Cloudflare Access (each with its own Access application):
+  //   https://security.munot.app                         (custom domain, Google login)
+  //   https://securitydashboard.ph-gnaedinger.workers.dev (workers.dev, One-time PIN)
+  // Preview URLs have no Access application, so they stay off.
+  "workers_dev": true,
   "preview_urls": false,
   "routes": [{ "pattern": "security.munot.app", "custom_domain": true }],
 
@@ -35,54 +37,11 @@
   //   ACCESS_TEAM_DOMAIN = "<your-team>.cloudflareaccess.com"
   //   ACCESS_AUD         = "Application Audience (AUD) Tag" of the Access app
   // Not secrets, so they may live here. Until both are set, /api/* answers 503 (fail closed).
+  // ACCESS_AUD: comma-separated, one AUD per Access application (custom domain, workers.dev).
   "vars": {
     "ACCESS_TEAM_DOMAIN": "team8155.cloudflareaccess.com",
     "ACCESS_AUD": "a1b34efd135ac032cfcc1dbbc8668a7e25db29218451fe31c4135e5fe495c14f"
   },
 
-  "observability": { "enabled": true },
-
-  // ---------------------------------------------------------------------------
-  // Synchrone Kopie unter https://security.ph-gnaedinger.workers.dev
-  // Gleicher Code, gleiche D1-Datenbanken (also immer dieselben Daten), eigener Worker "security".
-  // Deploy: npx wrangler deploy --env workersdev  (Workers Builds: eigener Build für den Worker "security").
-  // Wrangler vererbt Bindings/Vars nicht an Environments, deshalb stehen sie hier noch einmal.
-  //
-  // Schutz: Auf workers.dev gilt die Access-App von security.munot.app NICHT. Im Cloudflare-Dashboard
-  // beim Worker "security" -> Settings -> Domains & Routes -> workers.dev -> "Cloudflare Access" aktivieren,
-  // Login-Methode "One-time PIN" (Code per E-Mail, kein Google), Policy nur auf die eigene E-Mail-Adresse,
-  // und die dort erzeugte AUD unten als ACCESS_AUD eintragen. Bis dahin antwortet /api/* mit 503
-  // (fail closed): die Seiten laden, aber ohne Daten.
-  // ---------------------------------------------------------------------------
-  "env": {
-    "workersdev": {
-      "name": "security",
-      "workers_dev": true,
-      "preview_urls": false,
-      "routes": [],
-      "assets": {
-        "directory": "./public",
-        "binding": "ASSETS",
-        "run_worker_first": ["/api/*"]
-      },
-      "d1_databases": [
-        {
-          "binding": "DB",
-          "database_name": "securities",
-          "database_id": "07edce2c-f7e2-48a5-a219-e48005579333"
-        },
-        {
-          "binding": "ADMIN_DB",
-          "database_name": "db_admin",
-          "database_id": "78377bf1-f491-4879-bab0-d47a08605f77"
-        }
-      ],
-      "vars": {
-        "ACCESS_TEAM_DOMAIN": "team8155.cloudflareaccess.com",
-        // AUD der Access-App für security.ph-gnaedinger.workers.dev (siehe oben) - leer = API gesperrt.
-        "ACCESS_AUD": ""
-      },
-      "observability": { "enabled": true }
-    }
-  }
+  "observability": { "enabled": true }
 }

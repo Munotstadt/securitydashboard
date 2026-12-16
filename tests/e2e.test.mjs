@@ -54,6 +54,16 @@ test('static assets bypass the API auth path', async () => {
   assert.equal(await r.text(), 'asset');
 });
 
+test('Access JWT: ACCESS_AUD accepts a comma-separated list (custom domain + workers.dev)', async () => {
+  const multi = { ...env, ACCESS_AUD: ' OTHER-AUD , ' + access.aud };
+  const ok = await worker.fetch(new Request(ORIGIN + '/api/me', { headers: { 'Cf-Access-Jwt-Assertion': await access.token() } }), multi);
+  assert.equal(ok.status, 200);
+  const bad = await worker.fetch(new Request(ORIGIN + '/api/me', { headers: { 'Cf-Access-Jwt-Assertion': await access.token({ aud: ['third'] }) } }), multi);
+  assert.equal(bad.status, 401);
+  const blank = await worker.fetch(new Request(ORIGIN + '/api/me', { headers: { 'Cf-Access-Jwt-Assertion': await access.token({ aud: [''] }) } }), { ...env, ACCESS_AUD: ' , ' });
+  assert.equal(blank.status, 401);
+});
+
 test('Access JWT: missing / wrong audience / expired / wrong signature / unconfigured are rejected', async () => {
   assert.equal((await call('/api/me', { jwt: null })).status, 401);
   assert.equal((await call('/api/me', { jwt: await access.token({ aud: ['other'] }) })).status, 401);
