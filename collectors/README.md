@@ -65,7 +65,7 @@ Worker `collector-worker-others-2143-utc`, Collector-ID 3 (`Collector_Other`). H
 | SARON | SNB RSS-Feed Zinssätze, `SARH` (SARON Fixing Handelsschluss des Vortags, 2 Nachkommastellen) |
 | STOXX Europe 600 EUR NR | onvista API |
 | OIS CHF n Year Act/360 Ann vs SARON (ICWO), n = 1–15, 20, 25, 30 | onvista API, „CHF INT RATE SWAP (ANN/6MO) CHF SARON n YEARS“ (`ONVISTA_CHF_SWAP_IDS`) |
-| Raiffeisen Winterthur Hypothek 1/5/10/15 Jahr Zinssatz | Raiffeisen API |
+| Raiffeisen Winterthur Hypothek 1/5/10/15 Jahr Zinssatz | Raiffeisen API – **seit 17.12.2026 über den NAS-Container** (`security_data_collector`, Collector 175), weil die Raiffeisen-Firewall Cloudflare-Anfragen ablehnt |
 | Raiffeisen Futura II (Vorsorge / Samantha) | boerse.raiffeisen.ch (HTML) |
 | Gold Vreneli (CHF 20) | boerse.raiffeisen.ch (HTML, Ankaufspreis) |
 
@@ -80,3 +80,13 @@ npx wrangler deploy -c collectors/others/wrangler.jsonc
 ```
 
 Tests: `tests/others-collector.test.mjs`.
+
+## NAS-Container `security_data_collector`
+
+Für Quellen, die Anfragen aus Cloudflare-Workern ablehnen, gibt es einen kleinen Docker-Container
+für das NAS (siehe `security_data_collector/README.md`). Er schreibt über die D1-REST-API direkt
+in `securities`.
+
+| Job | Securities | Collector |
+|---|---|---|
+| `raiffeisen_hypo` | Raiffeisen Winterthur Hypothek 1/5/10/15 Jahr Zinssatz (31009–31012) | 175 `Collector_NAS_Raiffeisen` |
