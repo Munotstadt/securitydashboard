@@ -6,6 +6,8 @@
 //   row = { name, currency, secId, groupName, last, prev, wtd, mtd, ytd, y12, closes, taskFlag }
 //         (last/prev/... = close rows {Price, dt} as returned by periodReferences / dailyCloses)
 //   row = { missing: true, label }   -> placeholder card ("nicht gefunden")
+//   row.unit = 'rate' (interest.html): values are rates in %, changes are shown in basis points
+//   (absolute difference) instead of relative %; row.decimals overrides the number of decimals.
 (function () {
   const VIEW_KEY = 'SECURITYDASHBOARD_ERP_VIEW';
 
@@ -15,6 +17,12 @@
     if (v === null || v === undefined || isNaN(v)) return { text: '—', dir: 'flat' };
     const r = Math.round(v * 10) / 10 || 0;
     return { text: `${r > 0 ? '+' : ''}${r.toFixed(1)}%`, dir: r > 0 ? 'up' : (r < 0 ? 'down' : 'flat') };
+  }
+  // change of a rate (percentage points) in basis points
+  function fmtBp(v) {
+    if (v === null || v === undefined || isNaN(v)) return { text: '—', dir: 'flat' };
+    const r = Math.round(v * 100) || 0;
+    return { text: `${r > 0 ? '+' : ''}${r} bp`, dir: r > 0 ? 'up' : (r < 0 ? 'down' : 'flat') };
   }
   function ddmmyy(d) { const p = zurichParts(d); return `${p.day}.${p.month}.${String(p.year).slice(2)}`; }
 
@@ -54,14 +62,17 @@
 
   function cardHtml(r, factorMap) {
     if (r.missing) return `<div class="erp-card erp-missing"><div class="hd"><span class="t">${esc(r.label)}</span></div><div class="erp-asof">nicht gefunden (SecurityID ${esc(r.secId)})</div></div>`;
-    const base = fxBaseCurrency(r.name);
+    const isRate = r.unit === 'rate';
+    const base = isRate ? null : fxBaseCurrency(r.name);
     const factor = base ? currencyFactorFor(factorMap, base) : 1;
-    const decimals = (r.groupName === 'Currency' || base) ? 4 : 2;
+    const decimals = r.decimals != null ? r.decimals : ((r.groupName === 'Currency' || base) ? 4 : 2);
     const last = r.last ? r.last.Price : null;
-    const fx = fxDisplayPrice(last, r.name, factorMap, decimals);
+    const fx = isRate ? { text: last == null ? '—' : fmtDecimal(last, decimals), suffix: '%' } : fxDisplayPrice(last, r.name, factorMap, decimals);
     const ccy = fx.suffix || r.currency || '';
+    // change vs a reference value: relative % for prices, basis points for rates
+    const chg = (now, ref) => isRate ? fmtBp(now == null || ref == null ? null : now - ref) : fmtPct1(pct(now, ref));
     const k = [['Day', r.prev], ['Week', r.wtd], ['Month', r.mtd], ['YtD', r.ytd], ['12M', r.y12]]
-      .map(([lbl, ref]) => { const f = fmtPct1(pct(last, ref ? ref.Price : null)); return `<div><small>${lbl}</small><span class="${f.dir}">${f.text}</span></div>`; }).join('');
+      .map(([lbl, ref]) => { const f = chg(last, ref ? ref.Price : null); return `<div><small>${lbl}</small><span class="${f.dir}">${f.text}</span></div>`; }).join('');
     const lastDt = r.last ? r.last.dt : new Date();
     const from = new Date(lastDt.getFullYear() - 1, lastDt.getMonth(), lastDt.getDate());
     const pts = (r.closes || []).filter(c => c.dt >= from && c.Price != null).map(c => ({ dt: c.dt, v: c.Price * factor }));
@@ -70,13 +81,13 @@
       let lo = pts[0], hi = pts[0]; for (const p of pts) { if (p.v < lo.v) lo = p; if (p.v > hi.v) hi = p; }
       const cur = pts[pts.length - 1].v;
       const pos = hi.v === lo.v ? 50 : 100 * (cur - lo.v) / (hi.v - lo.v);
-      const vh = fmtPct1(pct(cur, hi.v)), vl = fmtPct1(pct(cur, lo.v));
+      const vh = chg(cur, hi.v), vl = chg(cur, lo.v);
       sub = `<span class="chg ${vh.dir}">${vh.text}</span> vs high · <span class="chg ${vl.dir}">${vl.text}</span> vs low`;
       range = `<div class="erp-range"><div class="track"><span class="mark" style="left:${pos.toFixed(1)}%"></span></div>
         <div class="lh"><div>Low <b>${fmtDecimal(lo.v, decimals)}</b><small>${ddmmyy(lo.dt)} · ${vl.text}</small></div>
         <div>High <b>${fmtDecimal(hi.v, decimals)}</b><small>${ddmmyy(hi.dt)} · ${vh.text}</small></div></div></div>`;
       const ma = pts.length >= 60 ? pts.slice(-60).reduce((s, p) => s + p.v, 0) / 60 : null;
-      legend = `<span class="erp-legend"><span><i style="background:#1f6feb"></i>Price ${fmtDecimal(cur, decimals)}</span>${ma != null ? `<span><i style="background:#e8a317"></i>MA 60 ${fmtDecimal(ma, decimals)}</span>` : ''}</span>`;
+      legend = `<span class="erp-legend"><span><i style="background:#1f6feb"></i>${isRate ? 'Rate' : 'Price'} ${fmtDecimal(cur, decimals)}</span>${ma != null ? `<span><i style="background:#e8a317"></i>MA 60 ${fmtDecimal(ma, decimals)}</span>` : ''}</span>`;
     }
     const href = `security.html?id=${encodeURIComponent(r.secId)}`;
     return `<div class="erp-card">
@@ -84,7 +95,7 @@
         ${r.taskFlag ? `<a href="${href}#securityTasksSection" class="task-label ${esc(r.taskFlag)}">Task</a>` : ''}<a class="lnk" href="${href}">Details ↗</a></div>
       <div class="px"><b>${fx.text}</b><span class="c">${esc(ccy)}</span><span class="sp"></span><span class="tm">${r.last ? fmtShortDateTime(r.last.dt) : '—'}</span></div>
       <div class="erp-kpis">${k}</div>
-      <div class="erp-sub"><b>Price 12M</b><span>MA 60 days</span></div>
+      <div class="erp-sub"><b>${isRate ? 'Rate' : 'Price'} 12M</b><span>MA 60 days</span></div>
       ${legend}
       <div class="erp-chart">${sparkSvg(pts, decimals)}</div>
       ${range ? `<div class="erp-sub"><b>12-Month Range</b><span>${sub}</span></div>${range}` : ''}
@@ -123,5 +134,5 @@
     return typeof nowZurichIsoDateString === 'function' ? 'as of ' + nowZurichIsoDateString().split('-').reverse().join('.') : '';
   }
 
-  window.ErpCards = { esc, history, cardHtml, render, initViewToggle, asOfText, isOn: () => document.documentElement.classList.contains('theme-erp') };
+  window.ErpCards = { esc, fmtBp, history, cardHtml, render, initViewToggle, asOfText, isOn: () => document.documentElement.classList.contains('theme-erp') };
 })();
