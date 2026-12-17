@@ -102,3 +102,27 @@ test('runCollector speichert Swapsätze von onvista, wiederholt bei HTTP 429', a
     globalThis.fetch = realFetch;
   }
 });
+
+test('Raiffeisen: XML statt JSON -> 3 Versuche, Fehler mit Status und Antwortanfang, nur einmal pro Lauf', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(`
+    CREATE TABLE security_master (SecurityID integer PRIMARY KEY, SecurityName text, Collector integer);
+    CREATE TABLE security_prices (SecurityID integer, Price real, Price_adjusted real, Price_date text, source text, created_at text, modified_at text);
+    CREATE UNIQUE INDEX u ON security_prices (SecurityID, Price_date, source);
+    INSERT INTO security_master VALUES (31009,'Raiffeisen Winterthur Hypothek 1 Jahr Zinssatz',3),(31010,'Raiffeisen Winterthur Hypothek 5 Jahr Zinssatz',3);
+  `);
+  const realFetch = globalThis.fetch;
+  const realSetTimeout = globalThis.setTimeout;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return new Response('<?xml version="1.0"?><error>Access denied</error>', { status: 403 }); };
+  globalThis.setTimeout = (fn) => realSetTimeout(fn, 0);
+  try {
+    const r = await runCollector({ DB: makeD1(db) });
+    assert.equal(r.errors, 2);
+    assert.equal(calls, 3);
+    assert.match(r.errorDetails[0].error, /HTTP 403, keine JSON-Antwort: <\?xml version="1.0"\?><error>Access denied/);
+  } finally {
+    globalThis.fetch = realFetch;
+    globalThis.setTimeout = realSetTimeout;
+  }
+});

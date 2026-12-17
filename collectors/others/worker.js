@@ -85,20 +85,40 @@ const RAIFFEISEN_DURATION_MAP = {
 };
 
 let raiffeisenRatesCache = null;
+let raiffeisenError = null; // Fehler des ersten Abrufs: die übrigen Laufzeiten nicht erneut versuchen
 
 async function getRaiffeisenRates() {
 	if (raiffeisenRatesCache) return raiffeisenRatesCache;
-	const res = await fetch("https://api.raiffeisen.ch/loan-product-service/v1/products", {
-		headers: {
-			"Accept": "application/json",
-			"Content-Type": "application/json",
-			"x-rai-bankcode": "1485",
-			"x-rai-channel": "INFORMATION",
-			"User-Agent": "Mozilla/5.0",
-			"Referer": "https://www.raiffeisen.ch/winterthur/de/privatkunden/wohnen-und-hypotheken/hypothekarzinsen.html"
+	if (raiffeisenError) throw raiffeisenError;
+	// Die API antwortet zeitweise (Bot-Schutz?) mit einer XML-Seite statt JSON: bis zu 3 Versuche,
+	// danach Fehler mit HTTP-Status und Anfang der Antwort, damit die Ursache im Run-Log steht.
+	let data = null;
+	let lastError = "";
+	for (let attempt = 0; attempt < 3 && data === null; attempt++) {
+		if (attempt > 0) await sleep(2000 * attempt);
+		const res = await fetch("https://api.raiffeisen.ch/loan-product-service/v1/products", {
+			headers: {
+				"Accept": "application/json",
+				"Content-Type": "application/json",
+				"x-rai-bankcode": "1485",
+				"x-rai-channel": "INFORMATION",
+				"User-Agent": DEFAULT_HEADERS["User-Agent"],
+				"Accept-Language": "de-CH,de;q=0.9",
+				"Origin": "https://www.raiffeisen.ch",
+				"Referer": "https://www.raiffeisen.ch/winterthur/de/privatkunden/wohnen-und-hypotheken/hypothekarzinsen.html"
+			}
+		});
+		const body = await res.text();
+		try {
+			data = JSON.parse(body);
+		} catch (e) {
+			lastError = "Raiffeisen-API HTTP " + res.status + ", keine JSON-Antwort: " + body.replace(/\s+/g, " ").slice(0, 300);
 		}
-	});
-	const data = await res.json();
+	}
+	if (data === null) {
+		raiffeisenError = new Error(lastError);
+		throw raiffeisenError;
+	}
 	const fixed = data.find(function (p) { return p.type === "FIXED"; });
 	const ratesByMonths = {};
 	fixed.variants.forEach(function (v) {
@@ -276,6 +296,7 @@ export async function runCollector(env, options) {
 	// Caches pro Lauf zurücksetzen (Worker-Isolate kann zwischen Läufen wiederverwendet werden).
 	snbFeedCache = null;
 	raiffeisenRatesCache = null;
+	raiffeisenError = null;
 
 	const securities = await fetchActiveSecurities(env);
 	const priceDate = nowInZurich();
