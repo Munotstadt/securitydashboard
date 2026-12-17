@@ -19,8 +19,15 @@ Cloudflare-Worker senden diesen Header immer, deshalb läuft dieser Job auf dem 
    Create Token → Custom Token, Berechtigung **Account → D1 → Edit**, nur für dein Konto.
    Die **Account-ID** steht rechts auf der Übersichtsseite des Kontos.
 2. Diesen Ordner auf das NAS kopieren, z.B. `/volume1/docker/security_data_collector`.
-3. `.env.example` nach `.env` kopieren und `CF_ACCOUNT_ID` sowie `CF_API_TOKEN` eintragen.
-   Das Token bleibt nur auf dem NAS.
+3. Neben diesem Ordner einen Ordner `security_data_collector_secrets` anlegen und darin die Datei
+   `.env` (Vorlage: `.env.example`) mit `CF_ACCOUNT_ID` und `CF_API_TOKEN` ablegen:
+   ```
+   docker/
+   ├── security_data_collector/          (dieser Ordner)
+   └── security_data_collector_secrets/
+       └── .env
+   ```
+   So bleibt das Token beim Aktualisieren des Codes unberührt und nur auf dem NAS.
 4. Starten:
    - **Synology Container Manager:** Projekt → Erstellen → Pfad = dieser Ordner → die vorhandene
      `docker-compose.yml` verwenden → Fertig.

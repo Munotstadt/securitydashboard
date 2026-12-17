@@ -4,7 +4,8 @@ services:
     image: security_data_collector:latest
     container_name: security_data_collector
     restart: unless-stopped
-    env_file: .env
+    # Secrets liegen ausserhalb dieses Ordners: ../security_data_collector_secrets/.env
+    env_file: ../security_data_collector_secrets/.env
     environment:
       TZ: Europe/Zurich
       RUN_TIMES: "07:15,22:45"
