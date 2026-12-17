@@ -1,4 +1,4 @@
-// collector-worker-others-2143-utc: Kurse/Zinssätze aus verschiedenen Quellen (SNB, Raiffeisen, onvista).
+// collector-worker-others-2143-utc: Kurse/Zinssätze aus verschiedenen Quellen (SNB, Raiffeisen, onvista inkl. CHF-SARON-Swaps).
 // Welche Securities abgefragt werden: security_master.Collector = COLLECTOR_ID (3, "Collector_Other").
 // Pro Security wählt FETCHERS (unten) über den SecurityName die Abruf-Funktion.
 // Deploy: npx wrangler deploy -c collectors/others/wrangler.jsonc (siehe collectors/README.md).
@@ -139,6 +139,82 @@ async function fetchOnvistaStoxx() {
 }
 
 // ---------------------------------------------------------------------------
+// Quelle 3b: onvista CHF-SARON-Swapsätze (OIS, 1-30 Jahre)
+// ---------------------------------------------------------------------------
+// onvista "CHF INT RATE SWAP (ANN/6MO) CHF SARON n YEARS" (Quelle OTC Data Services).
+// Schlüssel = Laufzeit in Jahren, Wert = onvista-Instrument-ID (entityValue, Typ INTEREST).
+// Neu angelegte Securities verwenden diese ID auch als SecurityID; 1/5/10/15/20/30 Jahre
+// existierten schon vorher (SecurityID = UBS-Valor 1151883xx).
+export const ONVISTA_CHF_SWAP_IDS = {
+	1: "108510487",
+	2: "14951534",
+	3: "14951535",
+	4: "14951536",
+	5: "14951537",
+	6: "14951538",
+	7: "14951539",
+	8: "14951541",
+	9: "14951542",
+	10: "14951978",
+	11: "108510486",
+	12: "20928465",
+	13: "108510488",
+	14: "108510489",
+	15: "20928464",
+	20: "20928463",
+	25: "108510490",
+	30: "25830770"
+};
+
+export function chfSwapSecurityName(years) {
+	return "OIS CHF " + years + " Year Act/360 Ann vs SARON (ICWO)";
+}
+
+const ONVISTA_MAX_AGE_DAYS = 7; // ältere Kurse gelten als veraltet und werden nicht gespeichert
+const ONVISTA_PAUSE_MS = 400;   // Pause zwischen onvista-Abrufen (onvista antwortet sonst mit HTTP 429)
+const ONVISTA_RETRIES = 3;
+
+let onvistaLastCallAt = 0;
+
+function sleep(ms) {
+	return new Promise(function (resolve) { setTimeout(resolve, ms); });
+}
+
+// Liest den letzten Wert aus einer onvista-quote-Antwort und prüft dessen Alter.
+export function parseOnvistaQuote(d, now) {
+	const value = Number(d && d.last);
+	if (!Number.isFinite(value)) throw new Error("Kein Wert (last) in der onvista-Antwort");
+	const ts = Date.parse(d.datetimeLast);
+	if (Number.isFinite(ts) && (now || Date.now()) - ts > ONVISTA_MAX_AGE_DAYS * 86400000) {
+		throw new Error("onvista-Wert veraltet (" + d.datetimeLast + ")");
+	}
+	return value;
+}
+
+async function fetchOnvistaInterest(instrumentId, pauseMs) {
+	const url = "https://api.onvista.de/api/v1/instruments/INTEREST/" + instrumentId + "/quote";
+	for (let attempt = 0; ; attempt++) {
+		const wait = onvistaLastCallAt + pauseMs - Date.now();
+		if (wait > 0) await sleep(wait);
+		onvistaLastCallAt = Date.now();
+		const res = await fetch(url, { headers: Object.assign({ "Accept": "application/json" }, DEFAULT_HEADERS) });
+		if (res.status === 429 && attempt < ONVISTA_RETRIES) {
+			await sleep(pauseMs * 5 * Math.pow(2, attempt));
+			continue;
+		}
+		if (!res.ok) throw new Error("onvista HTTP " + res.status + " (Instrument " + instrumentId + ")");
+		return parseOnvistaQuote(await res.json());
+	}
+}
+
+function makeOnvistaInterestFetcher(instrumentId) {
+	return function (options) {
+		const pauseMs = options && options.onvistaPauseMs !== undefined ? options.onvistaPauseMs : ONVISTA_PAUSE_MS;
+		return fetchOnvistaInterest(instrumentId, pauseMs);
+	};
+}
+
+// ---------------------------------------------------------------------------
 // Quelle 4: Raiffeisen Futura II Fonds (HTML-Scraping)
 // ---------------------------------------------------------------------------
 function makeRaiffeisenFuturaFetcher(fundId) {
@@ -189,10 +265,14 @@ export const FETCHERS = {
 	"Gold Vreneli (CHF 20)": { fetch: fetchRaiffeisenVreneliAnkauf, source: "Raiffeisen Börse" }
 };
 
+Object.keys(ONVISTA_CHF_SWAP_IDS).forEach(function (years) {
+	FETCHERS[chfSwapSecurityName(years)] = { fetch: makeOnvistaInterestFetcher(ONVISTA_CHF_SWAP_IDS[years]), source: "onvista" };
+});
+
 // ---------------------------------------------------------------------------
 // Hauptlogik
 // ---------------------------------------------------------------------------
-export async function runCollector(env) {
+export async function runCollector(env, options) {
 	// Caches pro Lauf zurücksetzen (Worker-Isolate kann zwischen Läufen wiederverwendet werden).
 	snbFeedCache = null;
 	raiffeisenRatesCache = null;
@@ -218,7 +298,7 @@ export async function runCollector(env) {
 		}
 
 		try {
-			const price = await entry.fetch();
+			const price = await entry.fetch(options);
 			priceRecords.push({
 				securityId: securityId,
 				price: Math.round(price * 100000) / 100000,
