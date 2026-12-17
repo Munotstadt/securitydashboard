@@ -1882,17 +1882,19 @@ document.getElementById('masterSave').addEventListener('click', async () => {
   }catch(e){ setQuickStatus('masterStatus','Fehler: '+e.message,'err'); }
 });
 
-async function load(){
-  try {
-    
-    const [master, collectors, groupings, instruments, portfolioGroupings, sectors, statuses, currencyOpts] = await Promise.all([
-      dbQuery(`SELECT sm.SecurityID, sm.SecurityName, sm.Currency, sm.Ticker, sm.ID_ISIN, sm.ID_Valor, sm.Collector, sm.price_freq_days, sm.DashboardGrouping, sm.Instrument, sm.Sector, sm.PortfolioGrouping,
+const MASTER_LIST_SQL = `SELECT sm.SecurityID, sm.SecurityName, sm.Currency, sm.Ticker, sm.ID_ISIN, sm.ID_Valor, sm.Collector, sm.price_freq_days, sm.DashboardGrouping, sm.Instrument, sm.Sector, sm.PortfolioGrouping,
                          sm.DateLaunch, sm.DateTerminated, sm.Status, sm.Comments,
                          gp.ParameterName AS GroupName, sp.ParameterName AS StatusName
                   FROM security_master sm
                   LEFT JOIN security_parameter gp ON gp.ParameterID = sm.DashboardGrouping
                   LEFT JOIN security_parameter sp ON sp.ParameterID = sm.Status
-                  ORDER BY sm.SecurityName COLLATE NOCASE ASC`, [], 3600000),
+                  ORDER BY sm.SecurityName COLLATE NOCASE ASC`;
+
+async function load(){
+  try {
+    
+    let [master, collectors, groupings, instruments, portfolioGroupings, sectors, statuses, currencyOpts] = await Promise.all([
+      dbQuery(MASTER_LIST_SQL, [], 3600000),
       dbParameterOptions('security_master','Collector'),
       dbParameterOptions('security_master','DashboardGrouping'),
       dbParameterOptions('security_master','Instrument'),
@@ -1901,6 +1903,13 @@ async function load(){
       dbParameterOptions('security_master','Status'),
       dbCurrencyOptions(),
     ]);
+    // The list is cached for an hour: a security created since then (e.g. in another tab or by a
+    // collector) would be missing and ?id= would silently fall back to the first security.
+    const wantedId = curSecId || new URLSearchParams(location.search).get('id');
+    if (wantedId && !master.some(m => String(m.SecurityID) === String(wantedId))) {
+      master = await dbQuery(MASTER_LIST_SQL);
+      dbCacheSet(dbCacheKey(MASTER_LIST_SQL, []), master);
+    }
     masterAll = master;
     collectorOpts = [...collectors].sort((a,b) => a.ParameterName.localeCompare(b.ParameterName));
     groupingOpts = groupings;
