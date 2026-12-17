@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interest · Security Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#fff;--panel:#F7F8FA;--line:#E3E6EA;--text:#1A1D22;--muted:#767E8A;--accent:#E30613;--gain:#1F8A6E;--loss:#C0293D;--card:#fff;--soft:#F2F4F7; }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;padding:40px 16px 80px;}
+  .board{width:100%;max-width:960px;}
+  .section-title{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700;margin:32px 0 4px;padding-bottom:8px;border-bottom:1px solid var(--line);}
+
+  table{width:100%;border-collapse:collapse;margin-top:4px;}
+  thead th{text-align:left;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:12px 8px 8px;border-bottom:1px solid var(--line);}
+  thead th.num{text-align:right;}
+  tbody td{padding:12px 8px;border-bottom:1px solid var(--line);font-size:14px;}
+  tbody tr.section-row td{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);padding:20px 8px 6px;font-weight:600;border-bottom:1px solid var(--line);}
+  .name{font-weight:500;border-left:3px solid transparent;padding-left:10px !important;}
+  tr.up .name{border-left-color:var(--gain);}
+  tr.down .name{border-left-color:var(--loss);}
+  .price,.time,.num{font-family:'IBM Plex Mono',monospace;text-align:right;white-space:nowrap;}
+  .time{color:var(--muted);font-size:12px;}
+  .chg{font-family:'IBM Plex Mono',monospace;text-align:right;font-size:13px;white-space:nowrap;}
+  .chg.up{color:var(--gain);} .chg.down{color:var(--loss);} .chg.flat{color:var(--muted);}
+  .ccy{color:var(--muted);font-size:11px;margin-left:4px;}
+  .empty,.error{padding:30px 10px;text-align:center;color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:13px;}
+  .error{color:var(--loss);}
+  .missing{color:var(--muted);font-style:italic;font-size:12px;}
+  .footer{margin-top:20px;display:flex;justify-content:space-between;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);}
+  @media (max-width:700px){ #boardTable thead th:nth-child(4), #boardTable tbody td:nth-child(4){display:none;} }
+
+  .mk-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:32px 0 4px;padding-bottom:8px;border-bottom:1px solid var(--line);}
+  .mk-head .section-title{margin:0;padding:0;border:0;}
+  .mk-head .section-title.mk-title{font-weight:700;font-size:20px;}
+  .mk-spacer{flex:1;}
+  .muted{color:var(--muted);font-size:13px;}
+  html.theme-erp .mk-head{border-bottom:0;margin:24px 0 8px;padding-bottom:0;}
+  html.theme-erp .mk-head .section-title{margin:0;}
+  html.theme-erp body.erp-view-cards #boardTable{display:none;}
+  html.theme-erp body:not(.erp-view-cards) #erpCards{display:none !important;}
+  #erpCards .erp-grp:first-child{margin-top:4px;}
+  .erp-missing{opacity:.6;align-self:start;}
+
+  /* ---- yield curve ---- */
+  .curve-card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;}
+  .curve-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px;}
+  .curve-tools .lbl{font-size:12px;color:var(--muted);}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card);}
+  .seg button{border:0;border-right:1px solid var(--line);background:var(--card);padding:5px 10px;font:inherit;font-size:12px;cursor:pointer;color:var(--text);}
+  .seg button:last-child{border-right:0;}
+  .seg button.on{background:var(--accent);color:#fff;}
+  .curve-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:2px 0 4px;}
+  .curve-legend span{display:inline-flex;align-items:center;gap:5px;}
+  .curve-legend i{display:inline-block;width:16px;height:0;border-top:2px solid;}
+  .curve-legend i.dash{border-top-style:dashed;}
+  .curve-legend i.dot{width:9px;height:9px;border:0;transform:rotate(45deg);}
+  #curve{position:relative;}
+  #curve svg{width:100%;height:auto;display:block;}
+  #curve .hit{cursor:crosshair;}
+  .curve-tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(16,24,40,.14);padding:6px 9px;font-size:12px;line-height:1.5;white-space:nowrap;display:none;z-index:5;}
+  .curve-tip b{font-size:13px;}
+  .curve-tip .k{color:var(--muted);margin-right:6px;}
+  .spread-table{margin-top:14px;}
+  .spread-table td,.spread-table th{padding:7px 8px;}
+  .spread-table td:first-child{font-weight:500;}
+</style>
+<link rel="stylesheet" href="assets/layout.css">
+</head>
+<body>
+<script src="assets/layout.js"></script>
+<div class="board">
+  <div class="mk-head">
+    <div class="section-title mk-title">Zinskurve CHF</div>
+    <span class="muted" id="curveAsOf"></span>
+    <span class="mk-spacer"></span>
+  </div>
+  <div class="curve-card">
+    <div class="curve-tools">
+      <span class="lbl">Vergleich OIS:</span>
+      <div class="seg" id="cmpSeg">
+        <button type="button" data-v="">keiner</button>
+        <button type="button" data-v="day">Vortag</button>
+        <button type="button" data-v="mtd">Ende Vormonat</button>
+        <button type="button" data-v="ytd">Ende Vorjahr</button>
+        <button type="button" data-v="y12">vor 12 Mt.</button>
+      </div>
+      <span class="mk-spacer"></span>
+      <label class="lbl"><input type="checkbox" id="showHypo" checked> Hypotheken Raiffeisen</label>
+    </div>
+    <div class="curve-legend" id="curveLegend"></div>
+    <div id="curve"><div class="empty">Loading…</div></div>
+    <table class="spread-table" id="spreadTable"></table>
+  </div>
+
+  <div class="mk-head">
+    <div class="section-title mk-title">Instrumente</div>
+    <span class="erp-asof sd-erp-only" id="erpAsOf"></span>
+    <span class="mk-spacer"></span>
+    <div class="seg sd-erp-only" id="erpView"><button type="button" data-v="cards">Kacheln</button><button type="button" data-v="table">Tabelle</button></div>
+  </div>
+  <table id="boardTable">
+    <thead><tr>
+      <th>Instrument</th><th class="num">Last</th><th class="num">Δ Day</th>
+      <th class="num">WTD</th><th class="num">MTD</th><th class="num">YTD</th><th class="num">Zeit</th>
+    </tr></thead>
+    <tbody id="boardBody"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
+  </table>
+  <div id="erpCards" class="sd-erp-only"><div class="empty">Loading…</div></div>
+
+  <div class="footer">
+    <span>Änderungen in Basispunkten (bp). Quellen: OIS CHF vs SARON (onvista/UBS), SARON &amp; Eidg. 10 J. (SNB), Hypotheken Raiffeisen Winterthur.</span>
+    <span id="lastSynced">—</span>
+  </div>
+</div>
+
+<script src="assets/db-data.js"></script>
+<script src="assets/erp-cards.js"></script>
+<script>
+// interest.html — CHF-Zinskurve (OIS vs SARON) mit Raiffeisen-Hypothekarzinsen + Kacheln/Tabelle wie index.html.
+// Die Instrumente werden über den SecurityName in security_master gefunden (keine festen IDs nötig):
+//   "OIS CHF n Year|Month Act/360 Ann vs SARON (ICWO)"   -> OIS-Kurve (Laufzeit aus dem Namen)
+//   "SARON"                                               -> Overnight-Punkt der Kurve
+//   "Raiffeisen Winterthur Hypothek n Jahr Zinssatz"      -> Hypothekarkurve
+//   "Rendite Bundesobligationen Eidgenossenschaft 10 Jahre (%)" -> Einzelpunkt Eidg. 10 J.
+const REFRESH_MS = 5 * 60 * 1000;
+const CMP_KEY = 'SECURITYDASHBOARD_INTEREST_CMP';
+const HYPO_KEY = 'SECURITYDASHBOARD_INTEREST_HYPO';
+const STALE_DAYS = 7;
+const COL = { ois: '#1f6feb', cmp: '#98a2b3', hypo: '#E30613', saron: '#1f6feb', govt: '#1a7f37' };
+const CMP_LABEL = { day: 'Vortag', mtd: 'Ende Vormonat', ytd: 'Ende Vorjahr', y12: 'vor 12 Monaten' };
+const esc = ErpCards.esc;
+
+let cmpMode = 'mtd';
+try { const v = localStorage.getItem(CMP_KEY); if (v !== null && (v === '' || CMP_LABEL[v])) cmpMode = v; } catch (e) {}
+let showHypo = true;
+try { showHypo = localStorage.getItem(HYPO_KEY) !== '0'; } catch (e) {}
+let model = null;   // { ois, saron, govt, hypo } (rows with last/day/wtd/mtd/ytd/y12)
+
+function classify(m){
+  const n = String(m.SecurityName || '');
+  let r = n.match(/^OIS CHF (\d+(?:[.,]\d+)?) (Year|Month)/i);
+  if (r) { const t = parseFloat(r[1].replace(',', '.')); return { kind: 'ois', years: /month/i.test(r[2]) ? t / 12 : t, tenor: r[1] + (/month/i.test(r[2]) ? 'M' : 'J') }; }
+  r = n.match(/^Raiffeisen Winterthur Hypothek (\d+) Jahr/i);
+  if (r) return { kind: 'hypo', years: Number(r[1]), tenor: r[1] + 'J' };
+  if (/^SARON$/i.test(n.trim())) return { kind: 'saron', years: 0, tenor: 'ON' };
+  if (/^Rendite Bundesobligationen Eidgenossenschaft 10 Jahre/i.test(n)) return { kind: 'govt', years: 10, tenor: '10J' };
+  return null;
+}
+
+// short display names (the full SecurityName is shown as tooltip in the table)
+function shortName(c, full){
+  const tn = c.years < 1 ? Math.round(c.years * 12) + ' Monate' : c.years + (c.years === 1 ? ' Jahr' : ' Jahre');
+  if (c.kind === 'ois') return 'OIS CHF ' + tn;
+  if (c.kind === 'hypo') return 'Festhypothek ' + tn;
+  if (c.kind === 'govt') return 'Eidg. Bundesobligationen 10 Jahre';
+  return full;
+}
+
+function buildRow(m, c, secRows, today){
+  const ref = periodReferences(secRows, today);
+  const hist = ErpCards.history(secRows, today);
+  return {
+    ...c, secId: m.SecurityID, name: shortName(c, m.SecurityName), fullName: m.SecurityName, currency: '', unit: 'rate',
+    decimals: c.kind === 'hypo' ? 2 : 3,
+    last: ref.last, prev: ref.day, wtd: ref.wtd, mtd: ref.mtd, ytd: ref.ytd, y12: hist.y12, closes: hist.closes,
+  };
+}
+
+async function load(){
+  try {
+    const [master, prices] = await Promise.all([
+      dbQuery(`SELECT SecurityID, SecurityName, Currency FROM security_master`, [], 3600000),
+      dbRecentDailyPrices(420),
+    ]);
+    const bySec = new Map();
+    for (const p of prices) { if (!bySec.has(p.SecurityID)) bySec.set(p.SecurityID, []); bySec.get(p.SecurityID).push(p); }
+    const today = new Date();
+    const out = { ois: [], hypo: [], saron: null, govt: null };
+    for (const m of master) {
+      const c = classify(m); if (!c) continue;
+      const row = buildRow(m, c, bySec.get(m.SecurityID) || [], today);
+      if (c.kind === 'ois' || c.kind === 'hypo') out[c.kind].push(row);
+      else if (!out[c.kind] || (row.last && (!out[c.kind].last || row.last.dt > out[c.kind].last.dt))) out[c.kind] = row;
+    }
+    // same tenor twice (e.g. old + new security): keep the one with the newest value
+    for (const k of ['ois', 'hypo']) {
+      const best = new Map();
+      for (const r of out[k]) { const b = best.get(r.years); if (!b || (r.last && (!b.last || r.last.dt > b.last.dt))) best.set(r.years, r); }
+      out[k] = [...best.values()].sort((a, b) => a.years - b.years);
+    }
+    model = out;
+    renderCurve();
+    renderInstruments();
+    document.getElementById('lastSynced').textContent = `Geladen: ${nowZurichString()}`;
+  } catch (e) {
+    document.getElementById('curve').innerHTML = `<div class="error">Fehler: ${esc(e.message)}</div>`;
+    document.getElementById('boardBody').innerHTML = `<tr><td colspan="7" class="error">Fehler: ${esc(e.message)}</td></tr>`;
+  }
+}
+
+// ---------------- Zinskurve (SVG) ----------------
+function refOf(r, mode){ const x = mode === 'day' ? r.prev : r[mode]; return x || null; }
+function isStale(r){ return !r.last || (Date.now() - r.last.dt.getTime()) > STALE_DAYS * 86400000; }
+function fmtRate(v, d = 3){ return v == null || isNaN(v) ? '—' : fmtDecimal(v, d) + ' %'; }
+function ddmmyyyy(dt){ const p = zurichParts(dt); return `${p.day}.${p.month}.${p.year}`; }
+
+// OIS rate at maturity t (years), linear interpolation between curve points (SARON as t=0)
+function oisAt(t, pts){
+  if (!pts.length) return null;
+  if (t <= pts[0].t) return pts[0].t === t ? pts[0].v : null;
+  for (let i = 1; i < pts.length; i++) {
+    if (t <= pts[i].t) { const a = pts[i - 1], b = pts[i]; return a.v + (b.v - a.v) * (t - a.t) / (b.t - a.t); }
+  }
+  return null;
+}
+
+function renderCurve(){
+  const box = document.getElementById('curve');
+  const { ois, hypo, saron, govt } = model;
+  const live = ois.filter(r => r.last);
+  if (!live.length && !hypo.some(r => r.last)) { box.innerHTML = '<div class="empty">Keine OIS-CHF- oder Hypothekar-Zinssätze gefunden.</div>'; return; }
+
+  // series: {t, v, row, label}
+  const oisPts = [];
+  if (saron && saron.last) oisPts.push({ t: 0, v: saron.last.Price, row: saron, label: 'SARON (ON)' });
+  for (const r of live) oisPts.push({ t: r.years, v: r.last.Price, row: r, label: 'OIS ' + r.tenor });
+  const cmpPts = [];
+  if (cmpMode) {
+    if (saron) { const x = refOf(saron, cmpMode); if (x) cmpPts.push({ t: 0, v: x.Price, dt: x.dt, label: 'SARON (ON)' }); }
+    for (const r of ois) { const x = refOf(r, cmpMode); if (x) cmpPts.push({ t: r.years, v: x.Price, dt: x.dt, label: 'OIS ' + r.tenor }); }
+  }
+  const hypoPts = showHypo ? hypo.filter(r => r.last).map(r => ({ t: r.years, v: r.last.Price, row: r, label: 'Hypothek ' + r.tenor })) : [];
+  const govtPt = govt && govt.last ? { t: 10, v: govt.last.Price, row: govt, label: 'Eidg. 10 J.' } : null;
+
+  const W = 960, H = 380, L = 54, R = 18, T = 16, B = 34;
+  const maxT = Math.max(30, ...oisPts.map(p => p.t), ...hypoPts.map(p => p.t));
+  const sx = t => Math.sqrt(t / maxT);            // sqrt scale: spreads the short end
+  const x = t => L + (W - L - R) * sx(t);
+  const vals = [...oisPts, ...cmpPts, ...hypoPts, ...(govtPt ? [govtPt] : [])].map(p => p.v);
+  let lo = Math.min(0, ...vals), hi = Math.max(...vals);
+  const pad = (hi - lo) * 0.08 || 0.25; lo -= pad; hi += pad;
+  const step = niceStep((hi - lo) / 6);
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const axisDec = step >= 1 ? 0 : step >= 0.1 ? 1 : 2;
+
+  let g = '';
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    const yy = y(v).toFixed(1), zero = Math.abs(v) < step / 1000;
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="${zero ? '#c3c9d2' : '#eef0f3'}"/>`;
+    g += `<text x="${L - 6}" y="${(+yy + 3).toFixed(1)}" text-anchor="end" font-size="11" fill="#6b7686">${fmtDecimal(v, axisDec)}%</text>`;
+  }
+  const ticks = [0, 1, 2, 3, 5, 7, 10, 15, 20, 25, 30].filter(t => t <= maxT);
+  for (const t of ticks) {
+    const xx = x(t).toFixed(1);
+    g += `<line x1="${xx}" x2="${xx}" y1="${T}" y2="${H - B}" stroke="#f4f5f7"/>`;
+    g += `<text x="${xx}" y="${H - B + 16}" text-anchor="middle" font-size="11" fill="#6b7686">${t === 0 ? 'ON' : t + 'J'}</text>`;
+  }
+  g += `<text x="${W - R}" y="${H - 4}" text-anchor="end" font-size="10" fill="#98a2b3">Laufzeit (Jahre, Wurzel-Skala)</text>`;
+
+  const line = (pts, color, dash, width) => pts.length < 2 ? '' :
+    `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join('')}" fill="none" stroke="${color}" stroke-width="${width}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round"/>`;
+  const dots = (pts, color, r, hollow) => pts.map(p => {
+    const stale = p.row && isStale(p.row);
+    return `<circle cx="${x(p.t).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="${r}" fill="${hollow || stale ? '#fff' : color}" stroke="${color}" stroke-width="1.5"/>`;
+  }).join('');
+
+  let s = g;
+  s += line(cmpPts, COL.cmp, '5 4', 1.5) + dots(cmpPts, COL.cmp, 2.5, true);
+  s += line(hypoPts, COL.hypo, '', 2) + dots(hypoPts, COL.hypo, 4);
+  s += line(oisPts, COL.ois, '', 2.2) + dots(oisPts, COL.ois, 3.5);
+  if (govtPt) { const gx = x(govtPt.t), gy = y(govtPt.v); s += `<rect x="${(gx - 4.5).toFixed(1)}" y="${(gy - 4.5).toFixed(1)}" width="9" height="9" fill="${COL.govt}" transform="rotate(45 ${gx.toFixed(1)} ${gy.toFixed(1)})"/>`; }
+  // value labels at the hypo points (spread to OIS)
+  const oisInterp = oisPts.map(p => ({ t: p.t, v: p.v }));
+  for (const p of hypoPts) {
+    s += `<text x="${x(p.t).toFixed(1)}" y="${(y(p.v) - 9).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="${COL.hypo}">${fmtDecimal(p.v, 2)}%</text>`;
+  }
+  s += `<line id="cvCross" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#98a2b3" stroke-dasharray="3 3" visibility="hidden"/>`;
+  s += `<rect class="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="CHF-Zinskurve">${s}</svg><div class="curve-tip" id="cvTip"></div>`;
+
+  // legend + as-of
+  const leg = [`<span><i style="border-color:${COL.ois}"></i>OIS CHF vs SARON (aktuell)</span>`];
+  if (cmpPts.length) leg.push(`<span><i class="dash" style="border-color:${COL.cmp}"></i>OIS ${esc(CMP_LABEL[cmpMode])}</span>`);
+  if (hypoPts.length) leg.push(`<span><i style="border-color:${COL.hypo}"></i>Festhypothek Raiffeisen Winterthur</span>`);
+  if (govtPt) leg.push(`<span><i class="dot" style="background:${COL.govt}"></i>Eidg. 10 J. ${fmtRate(govtPt.v, 3)}</span>`);
+  if (oisPts.some(p => isStale(p.row))) leg.push(`<span>○ = Wert älter als ${STALE_DAYS} Tage</span>`);
+  document.getElementById('curveLegend').innerHTML = leg.join('');
+  const lastDt = live.reduce((d, r) => !d || r.last.dt > d ? r.last.dt : d, null);
+  document.getElementById('curveAsOf').textContent = lastDt ? 'OIS per ' + ddmmyyyy(lastDt) : '';
+
+  // hover: nearest tenor -> all values at that maturity
+  const svg = box.querySelector('svg'), tip = document.getElementById('cvTip'), cross = document.getElementById('cvCross');
+  const tenors = [...new Set([...oisPts, ...hypoPts, ...cmpPts].map(p => p.t))].sort((a, b) => a - b);
+  function move(ev){
+    const rc = svg.getBoundingClientRect();
+    const vx = (ev.clientX - rc.left) * W / rc.width;
+    let best = tenors[0];
+    for (const t of tenors) if (Math.abs(x(t) - vx) < Math.abs(x(best) - vx)) best = t;
+    const at = arr => arr.find(p => p.t === best);
+    const o = at(oisPts), c = at(cmpPts), h = at(hypoPts);
+    let html = `<b>${best === 0 ? 'Overnight' : (best < 1 ? Math.round(best * 12) + ' Monate' : best + ' Jahre')}</b>`;
+    if (o) html += `<div><span class="k">${esc(o.label)}</span>${fmtRate(o.v)}${o.row.last ? ` <span class="k">${fmtShortDateTime(o.row.last.dt)}</span>` : ''}</div>`;
+    if (c) { const d = o ? ErpCards.fmtBp(o.v - c.v).text : ''; html += `<div><span class="k">${esc(CMP_LABEL[cmpMode])}</span>${fmtRate(c.v)} <span class="k">${ddmmyyyy(c.dt)}</span>${d ? ' · Δ ' + d : ''}</div>`; }
+    if (h) { const ov = oisAt(best, oisInterp); html += `<div><span class="k">Hypothek</span>${fmtRate(h.v, 2)}${ov != null ? ` · Spread ${ErpCards.fmtBp(h.v - ov).text.replace('+', '')}` : ''}</div>`; }
+    if (best === 10 && govtPt) html += `<div><span class="k">Eidg. 10 J.</span>${fmtRate(govtPt.v)}</div>`;
+    tip.innerHTML = html; tip.style.display = 'block';
+    const px = x(best) * rc.width / W;
+    cross.setAttribute('x1', x(best)); cross.setAttribute('x2', x(best)); cross.setAttribute('visibility', 'visible');
+    const tw = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(rc.width - tw, px + 12 + tw > rc.width ? px - tw - 12 : px + 12)) + 'px';
+    tip.style.top = Math.max(0, (ev.clientY - rc.top) - 20) + 'px';
+  }
+  svg.addEventListener('mousemove', move);
+  svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); });
+
+  renderSpreadTable(oisInterp);
+}
+
+function niceStep(raw){
+  const p = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+  const n = raw / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+}
+
+// Laufzeiten der Hypotheken: Hypo-Satz, OIS (interpoliert falls nötig), Spread und Veränderung
+function renderSpreadTable(oisInterp){
+  const tbl = document.getElementById('spreadTable');
+  const rows = model.hypo.filter(r => r.last);
+  if (!rows.length) { tbl.innerHTML = ''; return; }
+  const cmpLbl = cmpMode ? CMP_LABEL[cmpMode] : null;
+  const oisRow = t => model.ois.find(r => r.years === t);
+  tbl.innerHTML = `<thead><tr><th>Laufzeit</th><th class="num">Hypothek</th><th class="num">OIS</th><th class="num">Spread</th>
+      ${cmpLbl ? `<th class="num">Δ Hypo ${esc(cmpLbl)}</th><th class="num">Δ OIS ${esc(cmpLbl)}</th>` : ''}</tr></thead><tbody>` +
+    rows.map(r => {
+      const ov = oisAt(r.years, oisInterp), o = oisRow(r.years);
+      const sp = ov != null ? ErpCards.fmtBp(r.last.Price - ov) : { text: '—', dir: 'flat' };
+      let extra = '';
+      if (cmpLbl) {
+        const hr = refOf(r, cmpMode), orf = o ? refOf(o, cmpMode) : null;
+        const dh = ErpCards.fmtBp(hr ? r.last.Price - hr.Price : null), dO = ErpCards.fmtBp(o && o.last && orf ? o.last.Price - orf.Price : null);
+        extra = `<td class="chg ${dh.dir}">${dh.text}</td><td class="chg ${dO.dir}">${dO.text}</td>`;
+      }
+      return `<tr><td>${r.years} ${r.years === 1 ? 'Jahr' : 'Jahre'}</td><td class="num">${fmtRate(r.last.Price, 2)}</td>
+        <td class="num">${fmtRate(ov, 3)}${o ? '' : ' <span class="ccy">interp.</span>'}</td>
+        <td class="num">${sp.text.replace('+', '')}</td>${extra}</tr>`;
+    }).join('') + '</tbody>';
+}
+
+// ---------------- Instrumente: Kacheln | Tabelle (wie index.html) ----------------
+function groupsForDisplay(){
+  const groups = {};
+  const mm = [model.saron, model.govt].filter(Boolean);
+  if (mm.length) groups['Geldmarkt & Staatsanleihen'] = mm.map(r => ({ ...r, groupName: 'Geldmarkt & Staatsanleihen' }));
+  if (model.ois.length) groups['OIS CHF vs SARON'] = model.ois.map(r => ({ ...r, groupName: 'OIS CHF vs SARON' }));
+  if (model.hypo.length) groups['Hypotheken Raiffeisen Winterthur'] = model.hypo.map(r => ({ ...r, groupName: 'Hypotheken Raiffeisen Winterthur' }));
+  return groups;
+}
+
+function renderInstruments(){
+  const groups = groupsForDisplay();
+  const body = document.getElementById('boardBody');
+  let html = '';
+  for (const groupName of Object.keys(groups)) {
+    html += `<tr class="section-row"><td colspan="7">${esc(groupName)}</td></tr>`;
+    for (const r of groups[groupName]) {
+      const last = r.last ? r.last.Price : null;
+      const d = ref => ErpCards.fmtBp(last == null || !ref ? null : last - ref.Price);
+      const dDay = d(r.prev), dW = d(r.wtd), dM = d(r.mtd), dY = d(r.ytd);
+      html += `<tr class="${dDay.dir}">
+        <td class="name"><a href="security.html?id=${encodeURIComponent(r.secId)}" title="${esc(r.fullName)}">${esc(r.name)}</a></td>
+        <td class="price">${last == null ? '—' : fmtDecimal(last, r.decimals)}<span class="ccy">%</span></td>
+        <td class="chg ${dDay.dir}">${dDay.text}</td>
+        <td class="chg ${dW.dir}">${dW.text}</td>
+        <td class="chg ${dM.dir}">${dM.text}</td>
+        <td class="chg ${dY.dir}">${dY.text}</td>
+        <td class="time">${r.last ? fmtShortDateTime(r.last.dt) : '—'}</td>
+      </tr>`;
+    }
+  }
+  body.innerHTML = html || '<tr><td colspan="7" class="empty">Keine Zins-Instrumente gefunden.</td></tr>';
+  if (ErpCards.isOn()) {
+    ErpCards.render(document.getElementById('erpCards'), groups, new Map(), '');
+    document.getElementById('erpAsOf').textContent = ErpCards.asOfText();
+  }
+}
+
+// ---------------- controls ----------------
+(function(){
+  const seg = document.getElementById('cmpSeg');
+  const apply = () => seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === cmpMode));
+  seg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    cmpMode = b.dataset.v; try { localStorage.setItem(CMP_KEY, cmpMode); } catch (e2) {}
+    apply(); if (model) renderCurve();
+  });
+  apply();
+  const cb = document.getElementById('showHypo');
+  cb.checked = showHypo;
+  cb.addEventListener('change', () => { showHypo = cb.checked; try { localStorage.setItem(HYPO_KEY, showHypo ? '1' : '0'); } catch (e) {} if (model) renderCurve(); });
+})();
+if (ErpCards.isOn()) ErpCards.initViewToggle(document.getElementById('erpView'));
+
+load();
+setInterval(load, REFRESH_MS);
+</script>
+  <script src="assets/improvements-button.js" data-app="securitydashboard"></script>
+</body>
+</html>
