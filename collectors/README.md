@@ -73,8 +73,6 @@ SNB-Feed: `https://www.snb.ch/public/rss/de/interestRates`. Genauere SARON-Werte
 
 CHF-Swapsätze (onvista): Abruf über `https://api.onvista.de/api/v1/instruments/INTEREST/{id}/quote`, Wert `last` in %. Die 1/5/10/15/20/30-Jahre-Securities haben als SecurityID den UBS-Valor (1151883xx) und zusätzlich monatliche UBS-Kurse; die übrigen Laufzeiten wurden am 2026-12-17 mit der onvista-ID als SecurityID angelegt. Die 3-Monats-Security (115188362) gibt es bei onvista nicht als Swap. onvista antwortet bei zu schnellen Abrufen mit HTTP 429: Der Collector wartet 400 ms zwischen den Abrufen und wiederholt bis zu dreimal. Werte älter als 7 Tage werden nicht gespeichert.
 
-Deploy über GitHub: Workflow `.github/workflows/deploy-collectors.yml` deployt den Others- und die Yahoo-Collector automatisch bei jedem Push auf `main`, der `collectors/` ändert, oder manuell unter Actions > "Deploy Collectors" > Run workflow. Benötigt die Repository-Secrets `CLOUDFLARE_API_TOKEN` (Vorlage "Edit Cloudflare Workers") und `CLOUDFLARE_ACCOUNT_ID`.
-
 Deploy vom PC (Cron-Trigger bleibt im Dashboard):
 
 ```bash
