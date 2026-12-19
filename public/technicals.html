@@ -54,6 +54,15 @@
   .sig h4{margin:0 0 4px;font-size:11px;font-family:'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500;}
   .sig .v{font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:700;line-height:1.3;}
   .sig .s{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45;}
+  .sig{position:relative;cursor:help;}
+  .sig h4 .i{float:right;font-size:12px;color:#b0b7c3;letter-spacing:0;}
+  .sig:hover h4 .i,.sig.show h4 .i{color:var(--text);}
+  .sig .help{display:none;position:absolute;left:-1px;right:-1px;top:calc(100% + 6px);z-index:30;background:#1A1D22;color:#e9ecf1;border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.5;box-shadow:0 8px 24px rgba(16,24,40,.25);}
+  .sig .help::before{content:'';position:absolute;top:-6px;left:22px;border:6px solid transparent;border-top:0;border-bottom-color:#1A1D22;}
+  .sig .help b{color:#fff;}
+  .sig .help .now{margin-top:6px;padding-top:6px;border-top:1px solid #3a3f47;}
+  .sig:hover .help,.sig.show .help,.sig:focus .help{display:block;}
+  .sig-note{margin-top:6px;font-size:12px;}
   .sig ul{margin:4px 0 0;padding:0;list-style:none;font-size:12px;line-height:1.6;}
   .sig li::before{content:'○ ';color:var(--muted);}
   .sig li.ok::before{content:'● ';color:var(--gain);}
@@ -109,6 +118,10 @@
     <span class="muted" id="asOf"></span>
   </div>
 
+  <div class="sig-grid" id="signals"><div class="empty">Loading…</div></div>
+  <div class="sig-note muted">Tageschart, Standarddefinitionen · Maus über eine Kachel zeigt, was sie bedeutet.</div>
+
+  <div class="mk-head"><div class="section-title mk-title">Chart</div></div>
   <div class="card">
     <div class="tools">
       <span class="lbl">Zeitrahmen:</span>
@@ -126,9 +139,6 @@
     <div id="chart"><div class="empty">Loading…</div></div>
     <div class="chart-note" id="chartNote"></div>
   </div>
-
-  <div class="mk-head"><div class="section-title mk-title">Signale</div><span class="muted">Tageschart, Standarddefinitionen</span></div>
-  <div class="sig-grid" id="signals"><div class="empty">Loading…</div></div>
 
   <div class="mk-head">
     <div class="section-title mk-title">Scanner</div>
@@ -403,7 +413,7 @@ function renderChart(){
   const N = idx.length;
 
   const showMacd = opts.macd && m.line.some(v => v != null);
-  const W = 960, L = 8, R = 62, T0 = 12, PH = 330, GAP = 26, MH = showMacd ? 110 : 0, B = 24;
+  const W = 960, L = 8, R = 62, T0 = 12, PH = 210, GAP = 18, MH = showMacd ? 70 : 0, B = 24;
   const H = T0 + PH + (showMacd ? GAP + MH : 0) + B;
   const x = k => L + (W - L - R) * (N === 1 ? 0.5 : k / (N - 1));
 
@@ -530,8 +540,22 @@ function renderChart(){
 }
 
 // ---------------- Signale ----------------
-function card(title, value, sub, cls, extra = ''){
-  return `<div class="sig ${cls || ''}"><h4>${esc(title)}</h4><div class="v">${value}</div>${sub ? `<div class="s">${sub}</div>` : ''}${extra}</div>`;
+// Erläuterung je Kachel (Hover): was die Kachel misst und wie man sie liest
+const HELP = {
+  ampel: 'Fasst fünf klassische Trendkriterien zu einer Zahl zusammen. <b>5/5</b> heisst: alle Kriterien sprechen für einen Aufwärtstrend, <b>0/5</b>: Abwärtstrend. Bei <b>2–3</b> gibt es keinen klaren Trend; in solchen Seitwärtsphasen liefern gleitende Durchschnitte viele Fehlsignale.',
+  sma200: 'Der <b>SMA 200</b> ist der Durchschnitt der letzten 200 Schlusskurse (rund 10 Monate) und gilt als Grenze zwischen Bullen- und Bärenmarkt. Viele Trendfolger und Institutionelle kaufen nur, solange der Kurs darüber liegt. Der Abstand zeigt, wie weit sich der Kurs vom Langfristtrend entfernt hat.',
+  cross: '<b>Golden Cross</b>: der SMA 50 kreuzt den SMA 200 von unten nach oben, ein langfristiges Kaufsignal. <b>Death Cross</b>: von oben nach unten, ein Verkaufssignal. Das Signal kommt spät, weil beide Linien träge sind; ein Grossteil der Bewegung ist dann oft schon gelaufen. Orange markiert eine Kreuzung in den letzten 20 Handelstagen.',
+  slope: 'Die <b>Steigung</b> zeigt, wie stark eine Linie steigt oder fällt: Veränderung des SMA 200 über 20 Handelstage bzw. des SMA 50 über 10 Tage. Ein steigender SMA 200 bedeutet einen intakten Langfristtrend; flach (innerhalb ±0,5 %) heisst, der Trend erlahmt oder der Markt läuft seitwärts. Der SMA 50 dreht früher und kündigt Trendwenden an.',
+  dist: 'Prozentuale Entfernung des Kurses vom SMA 50 (und SMA 20). Grosse Abstände werden meist wieder abgebaut (<b>Mean Reversion</b>), durch eine Korrektur oder eine Seitwärtsphase. Das Perzentil vergleicht mit der eigenen Historie dieser Security, weil volatile Titel naturgemäss weiter abweichen. Ab 90 % gilt der Kurs als <b>überdehnt</b>.',
+  bundle: 'Spannweite zwischen SMA 20, 50 und 200 im Verhältnis zum Kurs. Liegen die drei eng beieinander (<b>≤ 3 %</b>), sind kurz-, mittel- und langfristiger Durchschnittspreis praktisch gleich: der Markt hat keinen Trend und konsolidiert. Solche Phasen enden oft mit einem kräftigen Ausbruch; die Richtung verrät die Bündelung nicht.',
+  pullback: 'Im intakten Aufwärtstrend fällt der Kurs zurück an den SMA 20 oder SMA 50 und prallt dort oft ab, weil viele Marktteilnehmer diese Linien als Unterstützung nutzen. Das gilt als <b>klassischer Einstieg im Trend</b>, mit einem Stopp knapp unter der Linie. Bedingung hier: Kurs über SMA 200, SMA 50 über SMA 200 und steigend, einer der letzten 3 Schlusskurse innerhalb ±1,5 % an der Linie.',
+  macd: '<b>MACD</b> = EMA 12 − EMA 26 und misst das Momentum; die <b>Signallinie</b> ist der EMA 9 des MACD. MACD über der Signallinie: der Schwung nimmt zu (bullisch), darunter: er lässt nach. Über der Nulllinie liegt der kurzfristige über dem mittelfristigen Trend. Reagiert schneller als ein Golden Cross, erzeugt aber mehr Fehlsignale.',
+  rsi: '<b>Relative Strength Index</b> über 14 Tage: Verhältnis der durchschnittlichen Auf- zu Abwärtsbewegungen auf einer Skala von 0 bis 100. Über <b>70</b> gilt als überkauft, unter <b>30</b> als überverkauft. In starken Trends kann der RSI lange extrem bleiben; er dient deshalb als Bestätigung oder Warnung, nicht als alleiniges Signal.',
+  weinstein: 'Stage-Analyse nach Stan Weinstein auf dem Wochenchart mit der <b>30-Wochen-Linie</b>. <b>Stage 1</b> Basis: Linie flach nach einem Abwärtstrend. <b>Stage 2</b> Aufwärtstrend: Kurs über steigender Linie, die Kaufphase. <b>Stage 3</b> Top: Linie flacht nach einem Aufwärtstrend ab, Gewinne sichern. <b>Stage 4</b> Abwärtstrend: Kurs unter fallender Linie, meiden.',
+};
+function card(key, title, value, sub, cls, extra = '', now = ''){
+  const help = HELP[key] ? `<div class="help">${HELP[key]}${now ? `<div class="now"><b>Hier:</b> ${now}</div>` : ''}</div>` : '';
+  return `<div class="sig ${cls || ''}" tabindex="0"><h4>${esc(title)}${help ? '<span class="i">ⓘ</span>' : ''}</h4><div class="v">${value}</div>${sub ? `<div class="s">${sub}</div>` : ''}${extra}${help}</div>`;
 }
 const agoText = n => n === 0 ? 'heute' : n === 1 ? 'vor 1 Handelstag' : `vor ${n} Handelstagen`;
 
@@ -544,69 +568,78 @@ function renderSignals(){
 
   // Trend-Ampel
   const sc = a.scoreOf ? a.score / a.scoreOf : 0;
-  out.push(card('Trend-Ampel', `${a.score} / ${a.scoreOf}`, sc >= 0.8 ? 'intakter Aufwärtstrend' : sc <= 0.2 ? 'intakter Abwärtstrend' : 'gemischtes Bild',
+  out.push(card('ampel', 'Trend-Ampel', `${a.score} / ${a.scoreOf}`, sc >= 0.8 ? 'intakter Aufwärtstrend' : sc <= 0.2 ? 'intakter Abwärtstrend' : 'gemischtes Bild',
     sc >= 0.8 ? 'good' : sc <= 0.2 ? 'bad' : 'neutral',
-    `<ul>${a.checks.map(c => `<li class="${c.ok == null ? '' : c.ok ? 'ok' : 'no'}">${esc(c.label)}${c.ok == null ? ' (zu wenig Daten)' : ''}</li>`).join('')}</ul>`));
+    `<ul>${a.checks.map(c => `<li class="${c.ok == null ? '' : c.ok ? 'ok' : 'no'}">${esc(c.label)}${c.ok == null ? ' (zu wenig Daten)' : ''}</li>`).join('')}</ul>`,
+    `${a.score} von ${a.scoreOf} prüfbaren Kriterien sind erfüllt – ${sc >= 0.8 ? 'der Trend zeigt klar nach oben.' : sc <= 0.2 ? 'der Trend zeigt klar nach unten.' : 'kein eindeutiger Trend, Signale mit Vorsicht lesen.'}`));
 
   // Trendfilter SMA 200
   if (a.sma200 != null) {
     const d = fmtSigned(a.dist200);
-    out.push(card('Trendfilter SMA 200', `<span class="${d.dir}">${a.price > a.sma200 ? 'Kurs darüber' : 'Kurs darunter'}</span>`,
+    out.push(card('sma200', 'Trendfilter SMA 200', `<span class="${d.dir}">${a.price > a.sma200 ? 'Kurs darüber' : 'Kurs darunter'}</span>`,
       `SMA 200 ${fmtPx(a.sma200)} ${ccy} · Abstand <span class="${d.dir}">${d.text}</span><br>${a.price > a.sma200 ? 'Long-Umfeld' : 'Vorsicht: unter der Langfristlinie'}`,
-      a.price > a.sma200 ? 'good' : 'bad'));
-  } else out.push(card('Trendfilter SMA 200', '—', `Erst ab 200 Tageskursen (vorhanden: ${a.n}).`, 'neutral'));
+      a.price > a.sma200 ? 'good' : 'bad', '',
+      `Der Kurs liegt ${fmtDecimal(Math.abs(a.dist200), 1)} % ${a.price > a.sma200 ? 'über' : 'unter'} seinem 200-Tage-Durchschnitt – ${a.price > a.sma200 ? 'Long-Positionen sind nach dieser Regel erlaubt.' : 'nach dieser Regel keine neuen Long-Positionen.'}`));
+  } else out.push(card('sma200', 'Trendfilter SMA 200', '—', `Erst ab 200 Tageskursen (vorhanden: ${a.n}).`, 'neutral'));
 
   // Golden / Death Cross
   if (a.cross) {
     const g = a.cross.type === 'golden';
-    out.push(card(g ? 'Golden Cross' : 'Death Cross', `<span class="${g ? 'up' : 'down'}">${ddmmyyyy(a.cross.dt)}</span>`,
+    out.push(card('cross', g ? 'Golden Cross' : 'Death Cross', `<span class="${g ? 'up' : 'down'}">${ddmmyyyy(a.cross.dt)}</span>`,
       `SMA 50 kreuzte SMA 200 ${g ? 'nach oben' : 'nach unten'} · ${agoText(a.cross.barsAgo)}<br>Kurs damals ${fmtPx(a.cross.price)}, seither <span class="${fmtSigned((a.price / a.cross.price - 1) * 100).dir}">${fmtSigned((a.price / a.cross.price - 1) * 100).text}</span>`,
-      a.cross.barsAgo <= RECENT_CROSS_BARS ? 'alert' : g ? 'good' : 'bad'));
+      a.cross.barsAgo <= RECENT_CROSS_BARS ? 'alert' : g ? 'good' : 'bad', '',
+      `Der letzte ${g ? 'Golden' : 'Death'} Cross liegt ${a.cross.barsAgo} Handelstage zurück; seither ${a.price >= a.cross.price ? 'stieg' : 'fiel'} der Kurs um ${fmtDecimal(Math.abs((a.price / a.cross.price - 1) * 100), 1)} %.`));
   } else if (a.goldenState != null) {
-    out.push(card('SMA 50 vs. SMA 200', a.goldenState ? '<span class="up">50 über 200</span>' : '<span class="down">50 unter 200</span>', `Keine Kreuzung seit ${ddmmyyyy(a.crossSearchFrom)} (ab dann ist der SMA 200 berechenbar).`, a.goldenState ? 'good' : 'bad'));
-  } else out.push(card('Golden / Death Cross', '—', 'Erst ab 200 Tageskursen.', 'neutral'));
+    out.push(card('cross', 'SMA 50 vs. SMA 200', a.goldenState ? '<span class="up">50 über 200</span>' : '<span class="down">50 unter 200</span>', `Keine Kreuzung seit ${ddmmyyyy(a.crossSearchFrom)} (ab dann ist der SMA 200 berechenbar).`, a.goldenState ? 'good' : 'bad'));
+  } else out.push(card('cross', 'Golden / Death Cross', '—', 'Erst ab 200 Tageskursen.', 'neutral'));
 
   // Steigung
   if (a.slope200 != null || a.slope50 != null) {
     const s2 = fmtSigned(a.slope200, 2), s5 = fmtSigned(a.slope50, 2);
     const lbl = a.trend200 === 'up' ? 'steigend' : a.trend200 === 'down' ? 'fallend' : a.trend200 === 'flat' ? 'flach' : '—';
-    out.push(card('Steigung', `SMA 200 <span class="${a.trend200 === 'up' ? 'up' : a.trend200 === 'down' ? 'down' : 'flat'}">${lbl}</span>`,
+    out.push(card('slope', 'Steigung', `SMA 200 <span class="${a.trend200 === 'up' ? 'up' : a.trend200 === 'down' ? 'down' : 'flat'}">${lbl}</span>`,
       `SMA 200 über 20 T: <span class="${s2.dir}">${s2.text}</span><br>SMA 50 über 10 T: <span class="${s5.dir}">${s5.text}</span>`,
-      a.trend200 === 'up' ? 'good' : a.trend200 === 'down' ? 'bad' : 'neutral'));
+      a.trend200 === 'up' ? 'good' : a.trend200 === 'down' ? 'bad' : 'neutral', '',
+      a.slope200 == null ? '' : `Der SMA 200 hat sich in 20 Handelstagen um ${s2.text} verändert, die Linie ist ${lbl}.${a.slope50 != null && a.slope200 != null && Math.sign(a.slope50) !== Math.sign(a.slope200) ? ' Der SMA 50 läuft bereits in die Gegenrichtung – mögliche Trendwende.' : ''}`));
   }
 
   // Abstand / Überdehnung
   if (a.dist50 != null) {
     const d5 = fmtSigned(a.dist50), d2 = fmtSigned(a.dist20);
-    out.push(card('Abstand zum MA', `<span class="${d5.dir}">${d5.text}</span> <span class="muted">zu SMA 50</span>`,
+    out.push(card('dist', 'Abstand zum MA', `<span class="${d5.dir}">${d5.text}</span> <span class="muted">zu SMA 50</span>`,
       `zu SMA 20: <span class="${d2.dir}">${d2.text}</span>${a.dist50Pctl != null ? `<br>grösser als ${fmtDecimal(a.dist50Pctl, 0)} % der eigenen Historie${a.stretched ? ' – <b class="warn">überdehnt</b>, Mean-Reversion-Risiko' : ''}` : ''}`,
-      a.stretched ? 'alert' : 'neutral'));
+      a.stretched ? 'alert' : 'neutral', '',
+      a.dist50Pctl == null ? '' : `Nur an ${fmtDecimal(100 - a.dist50Pctl, 0)} % der Tage war der Kurs weiter vom SMA 50 entfernt als heute${a.stretched ? ' – das Rückschlagrisiko ist erhöht.' : '.'}`));
   }
 
   // Bündelung
   if (a.bundle != null) {
-    out.push(card('MA-Bündelung', `${fmtDecimal(a.bundle, 1)} %`, a.bundled ? '<b class="warn">SMA 20/50/200 eng beieinander</b>: Konsolidierung, oft vor einem Ausbruch' : 'Spannweite SMA 20/50/200 relativ zum Kurs (Bündelung ab ≤ 3 %)',
-      a.bundled ? 'alert' : 'neutral'));
+    out.push(card('bundle', 'MA-Bündelung', `${fmtDecimal(a.bundle, 1)} %`, a.bundled ? '<b class="warn">SMA 20/50/200 eng beieinander</b>: Konsolidierung, oft vor einem Ausbruch' : 'Spannweite SMA 20/50/200 relativ zum Kurs (Bündelung ab ≤ 3 %)',
+      a.bundled ? 'alert' : 'neutral', '',
+      `Die drei Linien liegen ${fmtDecimal(a.bundle, 1)} % des Kurses auseinander – ${a.bundled ? 'eng gebündelt, ein Ausbruch kann bevorstehen.' : 'kein Bündelungsmuster.'}`));
   }
 
   // Pullback
-  out.push(card('Pullback an den MA', a.pullback ? `<span class="up">an ${a.pullback}</span>` : a.uptrend ? 'kein Rücksetzer' : 'kein Aufwärtstrend',
+  out.push(card('pullback', 'Pullback an den MA', a.pullback ? `<span class="up">an ${a.pullback}</span>` : a.uptrend ? 'kein Rücksetzer' : 'kein Aufwärtstrend',
     a.pullback ? 'Rücksetzer im Aufwärtstrend: klassische Einstiegszone' : a.uptrend ? 'Aufwärtstrend intakt, Kurs aber nicht nahe SMA 20/50' : 'Setzt Kurs > SMA 200 und steigenden SMA 50 über SMA 200 voraus',
-    a.pullback ? 'good' : 'neutral'));
+    a.pullback ? 'good' : 'neutral', '',
+    a.pullback ? `Der Kurs ist im Aufwärtstrend an den ${a.pullback} zurückgekommen – eine mögliche Einstiegszone.` : a.uptrend ? 'Der Aufwärtstrend ist intakt, der Kurs ist aber nicht in der Nähe von SMA 20/50.' : 'Die Trendbedingungen sind nicht erfüllt; ein Rücksetzer wäre hier kein Pullback-Signal.'));
 
   // MACD
   if (a.macd != null && a.macdSignal != null) {
     const bull = a.macd > a.macdSignal;
-    out.push(card('MACD (12, 26, 9)', bull ? '<span class="up">über Signallinie</span>' : '<span class="down">unter Signallinie</span>',
+    out.push(card('macd', 'MACD (12, 26, 9)', bull ? '<span class="up">über Signallinie</span>' : '<span class="down">unter Signallinie</span>',
       `MACD ${fmtDecimal(a.macd, 3)} · Signal ${fmtDecimal(a.macdSignal, 3)} · Histogramm ${fmtDecimal(a.macdHist, 3)}${a.macdCross ? `<br>letzte Kreuzung ${ddmmyyyy(a.macdCross.dt)} (${agoText(a.macdCross.barsAgo)})` : ''}<br>MACD ${a.macd > 0 ? 'über' : 'unter'} der Nulllinie`,
-      bull ? 'good' : 'bad'));
+      bull ? 'good' : 'bad', '',
+      `Momentum ${bull ? 'nimmt zu' : 'lässt nach'}${a.macdCross ? ` seit ${ddmmyyyy(a.macdCross.dt)}` : ''}; der kurzfristige Trend liegt ${a.macd > 0 ? 'über' : 'unter'} dem mittelfristigen.`));
   }
 
   // RSI
   if (a.rsi != null) {
     const r = a.rsi;
-    out.push(card('RSI 14', fmtDecimal(r, 0), r >= 70 ? '<b class="warn">überkauft</b> (≥ 70)' : r <= 30 ? '<b class="warn">überverkauft</b> (≤ 30)' : 'neutral (30–70); Bestätigung für MA-Signale',
-      r >= 70 || r <= 30 ? 'alert' : 'neutral'));
+    out.push(card('rsi', 'RSI 14', fmtDecimal(r, 0), r >= 70 ? '<b class="warn">überkauft</b> (≥ 70)' : r <= 30 ? '<b class="warn">überverkauft</b> (≤ 30)' : 'neutral (30–70); Bestätigung für MA-Signale',
+      r >= 70 || r <= 30 ? 'alert' : 'neutral', '',
+      r >= 70 ? 'Der Titel ist kurzfristig heiss gelaufen; Rücksetzer werden wahrscheinlicher.' : r <= 30 ? 'Der Titel ist stark abverkauft; eine Gegenbewegung wird wahrscheinlicher.' : `Mit ${fmtDecimal(r, 0)} weder überkauft noch überverkauft.`));
   }
 
   // Weinstein
@@ -614,10 +647,11 @@ function renderSignals(){
   if (w) {
     const names = { 1: 'Basis (Bodenbildung)', 2: 'Aufwärtstrend', 3: 'Top (Verteilung)', 4: 'Abwärtstrend' };
     const sl = fmtSigned(w.slope, 2);
-    out.push(card('Weinstein-Stage (30 W)', `Stage ${w.stage} <span class="muted" style="font-size:13px;font-weight:500">${names[w.stage]}</span>`,
+    out.push(card('weinstein', 'Weinstein-Stage (30 W)', `Stage ${w.stage} <span class="muted" style="font-size:13px;font-weight:500">${names[w.stage]}</span>`,
       `Wochenkurs ${w.above ? 'über' : 'unter'} der 30-Wochen-Linie (${fmtPx(w.ma30)})<br>Steigung über 4 Wochen: <span class="${sl.dir}">${sl.text}</span>`,
-      w.stage === 2 ? 'good' : w.stage === 4 ? 'bad' : 'neutral'));
-  } else out.push(card('Weinstein-Stage (30 W)', '—', 'Erst ab rund 35 Wochen Historie.', 'neutral'));
+      w.stage === 2 ? 'good' : w.stage === 4 ? 'bad' : 'neutral', '',
+      `Stage ${w.stage}: ${({ 1: 'Bodenbildung, abwarten bis der Kurs über eine steigende Linie ausbricht.', 2: 'Aufwärtstrend, die Phase zum Halten und Kaufen.', 3: 'Topbildung, Gewinne sichern und Stopps nachziehen.', 4: 'Abwärtstrend, meiden.' })[w.stage]}`));
+  } else out.push(card('weinstein', 'Weinstein-Stage (30 W)', '—', 'Erst ab rund 35 Wochen Historie.', 'neutral'));
 
   box.innerHTML = out.join('');
 }
@@ -741,6 +775,13 @@ function markScanRow(){ document.querySelectorAll('#scanBody tr[data-id]').forEa
     cb.checked = !!opts[key];
     cb.addEventListener('change', () => { opts[key] = cb.checked; ls.set(OPT_KEY, JSON.stringify(opts)); if (curCloses.length) renderChart(); });
   }
+  // Touch: Tippen auf eine Kachel zeigt/verbirgt die Erläuterung
+  document.getElementById('signals').addEventListener('click', e => {
+    const c = e.target.closest('.sig'); if (!c) return;
+    const was = c.classList.contains('show');
+    document.querySelectorAll('.sig.show').forEach(x => x.classList.remove('show'));
+    if (!was) c.classList.add('show');
+  });
   document.getElementById('scanQ').addEventListener('input', renderScanner);
   document.getElementById('scanGroup').addEventListener('change', renderScanner);
   document.getElementById('scanSignal').addEventListener('change', renderScanner);
