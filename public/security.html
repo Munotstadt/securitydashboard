@@ -217,6 +217,34 @@
   .subnav-tab:hover{color:var(--text);border-color:var(--line);}
   .subnav-tab.active{color:#fff;background:var(--text);font-weight:600;}
   .subnav-tab .tab-count{font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:700;padding:1px 5px;border-radius:8px;background:var(--loss);color:#fff;}
+  .subnav-tab .tab-count.neutral{background:var(--muted);}
+  .subnav-tab.active .tab-count.neutral{background:#fff;color:var(--text);}
+
+  /* ---- News tab ---- */
+  .news-summary{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);margin-left:auto;}
+  .news-toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:10px 0 6px;}
+  .news-toolbar input[type=search]{flex:1 1 220px;min-width:160px;font-family:'Inter',sans-serif;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--text);outline:none;}
+  .news-toolbar input[type=search]:focus{border-color:var(--accent);}
+  .news-toolbar label{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap;}
+  .news-list{display:flex;flex-direction:column;}
+  .news-item{display:flex;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line);}
+  .news-item:last-child{border-bottom:none;}
+  .news-thumb{flex:none;width:84px;height:60px;border-radius:3px;object-fit:cover;background:var(--panel);border:1px solid var(--line);}
+  .news-body{flex:1;min-width:0;}
+  .news-title{font-size:14px;font-weight:600;line-height:1.35;color:var(--text);text-decoration:none;}
+  .news-title:hover{color:var(--accent);text-decoration:underline;}
+  .news-item.read .news-title{font-weight:400;color:var(--muted);}
+  .news-meta{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;}
+  .news-summary-text{font-size:13px;line-height:1.45;color:#4A515C;margin-top:5px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+  .news-item.read .news-summary-text{color:var(--muted);}
+  .news-badge{font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:8px;border:1px solid var(--line);color:var(--muted);background:var(--bg);}
+  .news-badge.direct{border-color:var(--gain);color:var(--gain);}
+  .news-read-btn{flex:none;align-self:flex-start;font-size:13px;line-height:1;padding:4px 7px;border-radius:3px;border:1px solid var(--line);background:var(--bg);color:var(--muted);cursor:pointer;}
+  .news-read-btn:hover{border-color:var(--accent);color:var(--text);}
+  .news-day{font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:14px 4px 4px;border-bottom:1px solid var(--line);}
+  .news-more{display:flex;justify-content:center;margin-top:10px;}
+  .news-foot{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);margin-top:14px;}
+  @media (max-width:560px){ .news-thumb{display:none;} }
   .tab-panel{display:none;}
   .tab-panel.active{display:block;}
 
@@ -278,6 +306,7 @@
     <button type="button" class="subnav-tab" data-tab="securitydata">Security Data</button>
     <button type="button" class="subnav-tab" data-tab="fundamentals">Fundamentals</button>
     <button type="button" class="subnav-tab" data-tab="allocation">Asset Allocation</button>
+    <button type="button" class="subnav-tab" data-tab="news">News<span class="tab-count neutral hidden" id="newsTabCount" title="Direkte Treffer der letzten 7 Tage"></span></button>
     <button type="button" class="subnav-tab" data-tab="tasks">Tasks<span class="tab-count hidden" id="tasksTabCount"></span></button>
     <button type="button" class="subnav-tab" data-tab="masterdata">Masterdata</button>
   </div>
@@ -519,6 +548,22 @@
        Loaded lazily on first activation and re-pointed on security switch. -->
   <div class="tab-panel" data-tab="securitydata" id="tabPanelSecurityData">
   <iframe id="securityDataFrame" class="secdata-frame" title="Security Data"></iframe>
+  </div>
+
+  <div class="tab-panel" data-tab="news" id="tabPanelNews">
+    <div class="section-title-row">
+      <span class="section-title-text">News</span>
+      <span class="news-summary" id="newsSummary"></span>
+    </div>
+    <div class="news-toolbar">
+      <input type="search" id="newsSearch" placeholder="Suchen in Titel / Text …" autocomplete="off">
+      <label title="Ohne Artikel, die Yahoo nur als 'verwandt' zum Ticker führt"><input type="checkbox" id="newsDirect" checked> nur direkte Treffer</label>
+      <label><input type="checkbox" id="newsUnread"> nur ungelesen</label>
+      <button type="button" class="due-shift-btn" id="newsMarkAllRead" title="Alle angezeigten Artikel als gelesen markieren">✓ Alle gelesen</button>
+    </div>
+    <div id="newsList"><div class="empty">Lade News …</div></div>
+    <div class="news-more"><button type="button" class="toggle-btn hidden" id="newsMoreBtn">Mehr laden</button></div>
+    <div class="news-foot">Quelle: D1 <code>news</code> (news-worker: RSS, Yahoo Finance, Google News)</div>
   </div>
 
   <div class="tab-panel" data-tab="tasks" id="tabPanelTasks">
@@ -1557,6 +1602,7 @@ async function loadSecurity(secId){
   renderRange52w(high52wRow, low52wRow, last, decimals, currencyFactorFor(factorMap, fxBaseCurrency(master.SecurityName)));
   loadInstrumentSpecificData(master, last, decimals, high52wRow, low52wRow).catch(e => console.error('Fundamentals load error:', e));
   loadSecurityTasks(secId).catch(e => console.error('Tasks load error:', e));
+  loadSecurityNews(secId, false).catch(e => console.error('News load error:', e));
 
   document.getElementById('thPriceLc').textContent = `Price Return ${master.Currency||''}`;
   document.getElementById('thTotalLc').textContent = `Total Return ${master.Currency||''}`;
@@ -2887,7 +2933,148 @@ document.getElementById('statusBadge').addEventListener('keydown', (e) => {
 });
 
 
-// ============ Subnav tabs (Price / Returns / Distributions / Risk / Security Data / Fundamentals / Asset Allocation / Tasks / Masterdata) ============
+// ============ News tab (D1 "news" via /api/news, filled by news-worker) ============
+// The first page is loaded with the security (for the 7-day count on the tab); paging, search and
+// filters reload it. Read state (articles.read_at) is shared with the news-worker dashboard.
+const NEWS_PAGE = 30;
+const NEWS_MATCH_LABEL = {
+  yahoo_ticker: ['Yahoo Ticker', true], google_search: ['Google News', true],
+  name: ['Name im Text', true], yahoo_related: ['Yahoo verwandt', false],
+};
+let newsState = { secId: null, articles: [], offset: 0, more: false, seq: 0 };
+
+function newsParams(offset){
+  const p = new URLSearchParams({ security_id: newsState.secId, limit: NEWS_PAGE, offset });
+  if(document.getElementById('newsDirect').checked) p.set('direct', '1');
+  if(document.getElementById('newsUnread').checked) p.set('unread', '1');
+  const q = document.getElementById('newsSearch').value.trim();
+  if(q) p.set('q', q);
+  return p;
+}
+async function newsFetch(path, opts){
+  const res = await fetch(path, Object.assign({ credentials: 'same-origin', headers: { 'content-type': 'application/json' } }, opts || {}));
+  const data = await res.json().catch(() => ({}));
+  if(!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+async function loadSecurityNews(secId, append){
+  if(!secId) return;
+  if(String(secId) !== String(newsState.secId)) newsState = { secId, articles: [], offset: 0, more: false, seq: newsState.seq };
+  const seq = ++newsState.seq;
+  const offset = append ? newsState.articles.length : 0;
+  const list = document.getElementById('newsList');
+  if(!append) list.innerHTML = '<div class="empty">Lade News …</div>';
+  let data;
+  try {
+    data = await newsFetch('/api/news?' + newsParams(offset));
+  } catch(e) {
+    if(seq !== newsState.seq) return;
+    list.innerHTML = `<div class="empty">News konnten nicht geladen werden: ${escapeOptText(e.message)}</div>`;
+    document.getElementById('newsMoreBtn').classList.add('hidden');
+    return;
+  }
+  if(seq !== newsState.seq || String(secId) !== String(curSecId)) return;   // superseded
+  newsState.articles = append ? newsState.articles.concat(data.articles) : data.articles;
+  newsState.more = data.count === NEWS_PAGE;
+  newsState.counts = data.counts;
+  renderSecurityNews();
+}
+function newsMatchBadge(a){
+  const m = NEWS_MATCH_LABEL[a.match_type] || [a.match_type || '?', false];
+  const title = a.matched_text ? ` title="Treffer: ${escapeOptText(a.matched_text)}"` : '';
+  return `<span class="news-badge${m[1] ? ' direct' : ''}"${title}>${escapeOptText(m[0])}</span>`;
+}
+function renderSecurityNews(){
+  const c = newsState.counts || {};
+  const tabCount = document.getElementById('newsTabCount');
+  if(c.direct_7d){ tabCount.textContent = c.direct_7d; tabCount.classList.remove('hidden'); }
+  else { tabCount.textContent = ''; tabCount.classList.add('hidden'); }
+  document.getElementById('newsSummary').textContent = c.total
+    ? `${c.total} Artikel · ${c.direct} direkt · ${c.last_7d} in 7 Tagen · ${c.unread} ungelesen` + (c.latest ? ` · neuester ${fmtDateTimeDDMM(new Date(c.latest))}` : '')
+    : '';
+
+  const list = document.getElementById('newsList');
+  const more = document.getElementById('newsMoreBtn');
+  more.classList.toggle('hidden', !newsState.more);
+  if(!newsState.articles.length){
+    list.innerHTML = `<div class="empty">${c.total ? 'Keine Artikel für diese Filter.' : 'Keine News zu dieser Security.'}</div>`;
+    return;
+  }
+  let lastDay = '';
+  const html = newsState.articles.map(a => {
+    const dt = a.published_at ? new Date(a.published_at) : null;
+    const day = dt ? fmtDateDDMM(dt) : 'ohne Datum';
+    let head = '';
+    if(day !== lastDay){ head = `<div class="news-day">${day}</div>`; lastDay = day; }
+    const safeUrl = /^https?:\/\//i.test(a.url || '') ? a.url : '#';
+    const img = a.image_url && /^https?:\/\//i.test(a.image_url)
+      ? `<img class="news-thumb" src="${escapeOptText(a.image_url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+    const meta = [
+      dt ? `<span>${fmtDateTimeDDMM(dt).slice(-5)}</span>` : '',
+      `<span>${escapeOptText(a.source_name || '')}</span>`,
+      a.topic ? `<span>· ${escapeOptText(a.topic)}</span>` : '',
+      newsMatchBadge(a),
+    ].join('');
+    return `${head}<div class="news-item${a.read_at ? ' read' : ''}" data-id="${a.id}">
+      ${img}
+      <div class="news-body">
+        <a class="news-title" href="${escapeOptText(safeUrl)}" target="_blank" rel="noopener noreferrer" data-id="${a.id}">${escapeOptText(a.title)}</a>
+        <div class="news-meta">${meta}</div>
+        ${a.summary ? `<div class="news-summary-text">${escapeOptText(a.summary)}</div>` : ''}
+      </div>
+      <button type="button" class="news-read-btn" data-id="${a.id}" title="${a.read_at ? 'Als ungelesen markieren' : 'Als gelesen markieren'}">${a.read_at ? '↺' : '✓'}</button>
+    </div>`;
+  }).join('');
+  list.innerHTML = `<div class="news-list">${html}</div>`;
+}
+async function setNewsRead(ids, read){
+  if(!ids.length) return;
+  const res = await newsFetch('/api/news/read', { method: 'POST', body: JSON.stringify({ ids, read }) });
+  const set = new Set(ids.map(String));
+  newsState.articles.forEach(a => {
+    if(!set.has(String(a.id))) return;
+    if(read && !a.read_at){ a.read_at = res.read_at; if(newsState.counts) newsState.counts.unread--; }
+    else if(!read && a.read_at){ a.read_at = null; if(newsState.counts) newsState.counts.unread++; }
+  });
+  renderSecurityNews();
+}
+document.getElementById('newsList').addEventListener('click', (e) => {
+  const btn = e.target.closest('.news-read-btn');
+  if(btn){
+    const a = newsState.articles.find(x => String(x.id) === btn.dataset.id);
+    if(a) setNewsRead([a.id], !a.read_at).catch(err => alert('Fehler: ' + err.message));
+    return;
+  }
+  const link = e.target.closest('a.news-title');
+  if(link){
+    // Opening an article marks it read (the link itself still opens normally).
+    const a = newsState.articles.find(x => String(x.id) === link.dataset.id);
+    if(a && !a.read_at) setNewsRead([a.id], true).catch(err => console.error('News read error:', err));
+  }
+});
+document.getElementById('newsList').addEventListener('auxclick', (e) => {
+  const link = e.target.closest('a.news-title');
+  if(link && e.button === 1){
+    const a = newsState.articles.find(x => String(x.id) === link.dataset.id);
+    if(a && !a.read_at) setNewsRead([a.id], true).catch(err => console.error('News read error:', err));
+  }
+});
+document.getElementById('newsMoreBtn').addEventListener('click', () => loadSecurityNews(curSecId, true));
+document.getElementById('newsDirect').addEventListener('change', () => loadSecurityNews(curSecId, false));
+document.getElementById('newsUnread').addEventListener('change', () => loadSecurityNews(curSecId, false));
+{
+  let t = null;
+  document.getElementById('newsSearch').addEventListener('input', () => {
+    clearTimeout(t); t = setTimeout(() => loadSecurityNews(curSecId, false), 300);
+  });
+}
+document.getElementById('newsMarkAllRead').addEventListener('click', () => {
+  const ids = newsState.articles.filter(a => !a.read_at).map(a => a.id);
+  if(!ids.length) return;
+  setNewsRead(ids, true).catch(err => alert('Fehler: ' + err.message));
+});
+
+// ============ Subnav tabs (Price / Returns / Distributions / Risk / Security Data / Fundamentals / Asset Allocation / News / Tasks / Masterdata) ============
 function activateTab(tabName){
   if(!document.querySelector(`.subnav-tab[data-tab="${tabName}"]`)) tabName = 'price';
   document.querySelectorAll('.subnav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
