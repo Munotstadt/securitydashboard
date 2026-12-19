@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Technicals · Security Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{ --bg:#fff;--panel:#F7F8FA;--line:#E3E6EA;--text:#1A1D22;--muted:#767E8A;--accent:#E30613;--gain:#1F8A6E;--loss:#C0293D;--card:#fff;--soft:#F2F4F7;--warn:#B7791F; }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;padding:40px 16px 80px;}
+  .board{width:100%;max-width:1100px;}
+  .section-title{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700;margin:32px 0 4px;padding-bottom:8px;border-bottom:1px solid var(--line);}
+  .mk-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:32px 0 8px;padding-bottom:8px;border-bottom:1px solid var(--line);}
+  .mk-head .section-title{margin:0;padding:0;border:0;}
+  .mk-head .section-title.mk-title{font-size:20px;}
+  .mk-spacer{flex:1;}
+  .muted{color:var(--muted);font-size:13px;}
+  html.theme-erp .mk-head{border-bottom:0;margin:24px 0 8px;padding-bottom:0;}
+  .empty,.error{padding:30px 10px;text-align:center;color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:13px;}
+  .error{color:var(--loss);}
+  .num,.mono{font-family:'IBM Plex Mono',monospace;}
+  .up{color:var(--gain);} .down{color:var(--loss);} .flat{color:var(--muted);} .warn{color:var(--warn);}
+
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--card);}
+  .seg button{border:0;border-right:1px solid var(--line);background:var(--card);padding:5px 10px;font:inherit;font-size:12px;cursor:pointer;color:var(--text);}
+  .seg button:last-child{border-right:0;}
+  .seg button.on{background:var(--accent);color:#fff;}
+
+  /* ---- chart ---- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;}
+  .tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;}
+  .tools .lbl{font-size:12px;color:var(--muted);}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px;}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 8px;font-size:12px;cursor:pointer;user-select:none;background:var(--card);color:var(--muted);}
+  .chip i{display:inline-block;width:14px;height:0;border-top:2px solid;opacity:.35;}
+  .chip.on{color:var(--text);border-color:#c3c9d2;}
+  .chip.on i{opacity:1;}
+  .chip input{display:none;}
+  #chart{position:relative;}
+  #chart svg{width:100%;height:auto;display:block;}
+  .tip{position:absolute;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(16,24,40,.14);padding:6px 9px;font-size:12px;line-height:1.55;white-space:nowrap;display:none;z-index:5;}
+  .tip b{font-size:13px;}
+  .tip .k{color:var(--muted);display:inline-block;min-width:92px;}
+  .tip i{display:inline-block;width:10px;height:0;border-top:2px solid;margin-right:5px;vertical-align:middle;}
+  .chart-note{font-size:12px;color:var(--muted);margin-top:4px;}
+
+  /* ---- signal cards ---- */
+  .sig-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;}
+  .sig{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:8px;padding:10px 12px;}
+  .sig.good{border-left-color:var(--gain);} .sig.bad{border-left-color:var(--loss);} .sig.neutral{border-left-color:#98a2b3;} .sig.alert{border-left-color:var(--warn);}
+  .sig h4{margin:0 0 4px;font-size:11px;font-family:'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500;}
+  .sig .v{font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:700;line-height:1.3;}
+  .sig .s{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45;}
+  .sig ul{margin:4px 0 0;padding:0;list-style:none;font-size:12px;line-height:1.6;}
+  .sig li::before{content:'○ ';color:var(--muted);}
+  .sig li.ok::before{content:'● ';color:var(--gain);}
+  .sig li.no::before{content:'● ';color:var(--loss);}
+
+  /* ---- scanner ---- */
+  .scan-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px;}
+  .scan-tools input[type=search], .scan-tools select{font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--text);}
+  .scan-tools input[type=search]{width:220px;}
+  .scan-wrap{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;}
+  thead th{text-align:left;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:10px 8px 8px;border-bottom:1px solid var(--line);white-space:nowrap;}
+  thead th.num{text-align:right;}
+  thead th[data-k]{cursor:pointer;}
+  thead th[data-k]:hover{color:var(--text);}
+  thead th.sorted::after{content:' ▾';} thead th.sorted.asc::after{content:' ▴';}
+  tbody td{padding:9px 8px;border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap;}
+  tbody td.num{text-align:right;}
+  tbody tr{cursor:pointer;}
+  tbody tr:hover td{background:var(--soft);}
+  tbody tr.cur td{background:#eef4ff;}
+  .sname{max-width:300px;overflow:hidden;text-overflow:ellipsis;font-weight:500;}
+  .dots{letter-spacing:1px;font-size:11px;}
+  .dots .ok{color:var(--gain);} .dots .no{color:#d0d5dd;}
+  .tag{display:inline-block;font-size:11px;border-radius:4px;padding:1px 6px;margin-right:4px;border:1px solid var(--line);color:var(--muted);background:#fff;}
+  .tag.good{color:var(--gain);border-color:#b7e1d3;background:#f0faf6;}
+  .tag.bad{color:var(--loss);border-color:#f1c0c8;background:#fdf3f5;}
+  .tag.alert{color:var(--warn);border-color:#f3dbb0;background:#fdf8ee;}
+  .tag.info{color:#1f6feb;border-color:#c6dafc;background:#f3f7ff;}
+
+  /* ---- knowledge ---- */
+  details.kb{border:1px solid var(--line);border-radius:8px;margin-bottom:8px;background:var(--card);}
+  details.kb summary{cursor:pointer;padding:10px 14px;font-weight:600;font-size:14px;}
+  details.kb[open] summary{border-bottom:1px solid var(--line);}
+  details.kb .kb-body{padding:6px 14px 12px;font-size:13px;line-height:1.55;}
+  details.kb table td{white-space:normal;cursor:default;}
+  details.kb tbody tr{cursor:default;}
+  details.kb tbody tr:hover td{background:none;}
+  details.kb ul{margin:6px 0;padding-left:18px;}
+  .footer{margin-top:20px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);}
+  @media (max-width:700px){ .scan-tools input[type=search]{width:100%;} }
+</style>
+<link rel="stylesheet" href="assets/layout.css">
+</head>
+<body>
+<script src="assets/layout.js"></script>
+<div class="board">
+  <div class="mk-head">
+    <div class="section-title mk-title">Technicals</div>
+    <select id="secSel" aria-label="Security"></select>
+    <a class="muted" id="secLink" href="#">Security-Seite ›</a>
+    <span class="mk-spacer"></span>
+    <span class="muted" id="asOf"></span>
+  </div>
+
+  <div class="card">
+    <div class="tools">
+      <span class="lbl">Zeitrahmen:</span>
+      <div class="seg" id="tfSeg"><button type="button" data-v="D">Tag</button><button type="button" data-v="W">Woche</button></div>
+      <span class="lbl">Zeitraum:</span>
+      <div class="seg" id="rangeSeg">
+        <button type="button" data-v="6M">6M</button><button type="button" data-v="1Y">1J</button>
+        <button type="button" data-v="2Y">2J</button><button type="button" data-v="5Y">5J</button><button type="button" data-v="MAX">Max</button>
+      </div>
+      <span class="mk-spacer"></span>
+      <label class="lbl"><input type="checkbox" id="showMacd" checked> MACD</label>
+      <label class="lbl"><input type="checkbox" id="showCross" checked> Crosses</label>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="chart"><div class="empty">Loading…</div></div>
+    <div class="chart-note" id="chartNote"></div>
+  </div>
+
+  <div class="mk-head"><div class="section-title mk-title">Signale</div><span class="muted">Tageschart, Standarddefinitionen</span></div>
+  <div class="sig-grid" id="signals"><div class="empty">Loading…</div></div>
+
+  <div class="mk-head">
+    <div class="section-title mk-title">Scanner</div>
+    <span class="muted" id="scanInfo"></span>
+  </div>
+  <div class="scan-tools">
+    <input type="search" id="scanQ" placeholder="Filtern: Name oder ID">
+    <select id="scanGroup"><option value="">Alle Gruppen</option></select>
+    <select id="scanSignal">
+      <option value="">Alle Signale</option>
+      <option value="hint">Nur mit Hinweis</option>
+      <option value="golden">Golden Cross (≤ 20 T)</option>
+      <option value="death">Death Cross (≤ 20 T)</option>
+      <option value="pullback">Pullback an SMA 20/50</option>
+      <option value="stretched">Überdehnt</option>
+      <option value="bundled">MA-Bündelung</option>
+      <option value="above200">Kurs über SMA 200</option>
+      <option value="below200">Kurs unter SMA 200</option>
+    </select>
+  </div>
+  <div class="scan-wrap">
+    <table id="scanTable">
+      <thead><tr>
+        <th data-k="name">Security</th>
+        <th data-k="score">Trend</th>
+        <th class="num" data-k="dist50">Δ SMA 50</th>
+        <th class="num" data-k="dist200">Δ SMA 200</th>
+        <th data-k="cross">50 / 200</th>
+        <th class="num" data-k="slope200">Steigung 200</th>
+        <th class="num" data-k="rsi">RSI 14</th>
+        <th>Hinweise</th>
+      </tr></thead>
+      <tbody id="scanBody"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="mk-head"><div class="section-title mk-title">Wissen: gleitende Durchschnitte</div></div>
+  <details class="kb">
+    <summary>Die gängigsten Linien</summary>
+    <div class="kb-body"><table>
+      <thead><tr><th>Linie</th><th>Typ</th><th>Horizont</th><th>Typische Verwendung</th></tr></thead>
+      <tbody>
+        <tr><td>EMA 9 / 10</td><td>exponentiell</td><td>sehr kurzfristig</td><td>Daytrading, schneller Momentum-Indikator</td></tr>
+        <tr><td>EMA 12 / 26</td><td>exponentiell</td><td>kurz bis mittel</td><td>Basis des MACD (12 minus 26, Signallinie EMA 9)</td></tr>
+        <tr><td>SMA 20</td><td>einfach</td><td>ca. 1 Monat</td><td>Mittellinie der Bollinger-Bänder, kurzfristiger Trend</td></tr>
+        <tr><td>SMA / EMA 50</td><td>einfach / exponentiell</td><td>ca. 2,5 Monate</td><td>mittelfristiger Trend, dynamische Unterstützung oder Widerstand</td></tr>
+        <tr><td>SMA 100</td><td>einfach</td><td>ca. 5 Monate</td><td>Übergangszone, in Europa teils beliebt</td></tr>
+        <tr><td>SMA 200</td><td>einfach</td><td>ca. 10 Monate</td><td>die Langfristlinie: Bullen- oder Bärenmarkt, institutionelle Referenz</td></tr>
+        <tr><td>30-Wochen-Linie (ca. SMA 150)</td><td>einfach</td><td>Wochenchart</td><td>Stage-Analysis nach Weinstein, entspricht ungefähr der 200-Tage-Linie</td></tr>
+      </tbody>
+    </table></div>
+  </details>
+  <details class="kb">
+    <summary>Wichtige Signale</summary>
+    <div class="kb-body"><table>
+      <thead><tr><th>Signal</th><th>Definition</th><th>Interpretation</th></tr></thead>
+      <tbody>
+        <tr><td>Golden Cross</td><td>SMA 50 kreuzt SMA 200 von unten nach oben</td><td>langfristiges Kaufsignal</td></tr>
+        <tr><td>Death Cross</td><td>SMA 50 kreuzt SMA 200 von oben nach unten</td><td>langfristiges Verkaufssignal</td></tr>
+        <tr><td>Kurs über/unter SMA 200</td><td>Lage des Kurses zur Linie</td><td>Trendfilter (Long-only oberhalb, Vorsicht unterhalb)</td></tr>
+        <tr><td>Steigung der Linie</td><td>Winkel des MA</td><td>zeigt Trendstärke und Trendreife</td></tr>
+        <tr><td>Abstand zum MA</td><td>prozentuale Abweichung</td><td>Überdehnung, Mean-Reversion-Risiko</td></tr>
+        <tr><td>MA-Bündelung</td><td>20/50/200 liegen eng beieinander</td><td>Konsolidierung, oft vor einem Ausbruch</td></tr>
+        <tr><td>Pullback an den MA</td><td>Rücksetzer an SMA 20/50 im Aufwärtstrend</td><td>klassischer Einstieg im Trend</td></tr>
+      </tbody>
+    </table></div>
+  </details>
+  <details class="kb">
+    <summary>SMA oder EMA?</summary>
+    <div class="kb-body"><table>
+      <thead><tr><th></th><th>SMA</th><th>EMA</th></tr></thead>
+      <tbody>
+        <tr><td>Gewichtung</td><td>alle Perioden gleich</td><td>jüngere Kurse stärker</td></tr>
+        <tr><td>Reaktion</td><td>träge, glatter</td><td>schneller, mehr Fehlsignale</td></tr>
+        <tr><td>Einsatz</td><td>langfristige Trendfilter (200, 50)</td><td>kurzfristiges Timing (9, 12, 26)</td></tr>
+      </tbody>
+    </table></div>
+  </details>
+  <details class="kb">
+    <summary>Praxishinweise</summary>
+    <div class="kb-body"><ul>
+      <li><b>Trendfolger, keine Prognose:</b> MAs hinken dem Kurs immer hinterher. In Seitwärtsphasen produzieren sie viele Fehlsignale (Whipsaws).</li>
+      <li><b>Selbsterfüllende Wirkung:</b> Die 50er- und 200er-Linie wirken oft als Unterstützung oder Widerstand, weil viele Marktteilnehmer sie beachten.</li>
+      <li><b>Zeitrahmen:</b> Die gleichen Zahlen gelten auf Tages-, Wochen- und Intraday-Charts, haben dort aber ein anderes Gewicht. Die Signale auf dem Wochenchart sind robuster.</li>
+      <li><b>Bestätigung:</b> Sinnvoll sind Kombinationen mit Volumen, RSI oder MACD. Ein Golden Cross allein ist statistisch nur ein schwacher Edge, weil es erst spät kommt.</li>
+      <li><b>Anpassung:</b> Je volatiler der Titel, desto eher lohnt eine längere Periode oder ein EMA mit Glättung.</li>
+    </ul></div>
+  </details>
+  <details class="kb">
+    <summary>So rechnet diese Seite</summary>
+    <div class="kb-body"><ul>
+      <li>Basis sind die split-bereinigten Schlusskurse (letzter Kurs je Tag aus <span class="mono">security_prices</span>). Die Linien zählen Handelstage, Wochenenden ohne Kurs entfallen.</li>
+      <li><b>Trend-Ampel</b>: Anzahl erfüllter Kriterien aus Kurs &gt; SMA 200, SMA 50 &gt; SMA 200, SMA 200 steigt, Kurs &gt; SMA 50, MACD &gt; Signallinie.</li>
+      <li><b>Steigung</b>: Veränderung des SMA 200 über 20 Handelstage; unter ±0,5 % gilt die Linie als flach.</li>
+      <li><b>Überdehnt</b>: Der Abstand zum SMA 50 ist grösser als in 90 % der eigenen Historie.</li>
+      <li><b>Bündelung</b>: SMA 20, 50 und 200 liegen innerhalb von 3 % des Kurses.</li>
+      <li><b>Pullback</b>: Im Aufwärtstrend (Kurs &gt; SMA 200, SMA 50 &gt; SMA 200 und steigend) lag einer der letzten 3 Schlusskurse innerhalb ±1,5 % am SMA 20 oder 50.</li>
+      <li><b>Weinstein-Stage</b>: Lage des Wochenkurses zur 30-Wochen-Linie und deren Steigung über 4 Wochen (Stage 1 Basis, 2 Aufwärts, 3 Top, 4 Abwärts).</li>
+      <li>Der Scanner nutzt die Kurse der letzten rund 14 Monate. Weil der SMA 200 erst nach 200 Handelstagen berechenbar ist, erkennt er Crosses nur in den letzten rund 3 Monaten; ältere zeigt er als Zustand („50 über 200 seit &lt; Datum“). Die Signal-Kacheln oben rechnen mit der ganzen Historie.</li>
+    </ul></div>
+  </details>
+
+  <div class="footer">
+    <span>Technische Indikatoren sind Trendfolger und keine Prognose. Keine Anlageberatung.</span>
+    <span id="lastSynced">—</span>
+  </div>
+</div>
+
+<script src="assets/db-data.js"></script>
+<script src="assets/select-search.js"></script>
+<script src="assets/technicals.js"></script>
+<script>
+// technicals.html — gleitende Durchschnitte (SMA/EMA), Golden/Death Cross, MACD, RSI und Weinstein-Stage
+// für eine ausgewählte Security, plus ein Scanner über alle aktiven Securities. Rechenlogik: assets/technicals.js
+const T = window.Technicals;
+const SEC_KEY = 'SECURITYDASHBOARD_TECH_SEC';
+const TF_KEY = 'SECURITYDASHBOARD_TECH_TF';
+const RANGE_KEY = 'SECURITYDASHBOARD_TECH_RANGE';
+const LINES_KEY = 'SECURITYDASHBOARD_TECH_LINES_';
+const OPT_KEY = 'SECURITYDASHBOARD_TECH_OPTS';
+const MIN_SCAN_BARS = 200;
+const RECENT_CROSS_BARS = 20;
+const PRICE_COLOR = '#1A1D22';
+
+const LINES = {
+  D: [
+    { id: 'ema9',   kind: 'ema', n: 9,   label: 'EMA 9',   color: '#f59f00' },
+    { id: 'ema12',  kind: 'ema', n: 12,  label: 'EMA 12',  color: '#ae3ec9' },
+    { id: 'ema26',  kind: 'ema', n: 26,  label: 'EMA 26',  color: '#7048e8' },
+    { id: 'sma20',  kind: 'sma', n: 20,  label: 'SMA 20',  color: '#1f6feb', on: true },
+    { id: 'sma50',  kind: 'sma', n: 50,  label: 'SMA 50',  color: '#e8590c', on: true },
+    { id: 'sma100', kind: 'sma', n: 100, label: 'SMA 100', color: '#2b8a3e' },
+    { id: 'sma150', kind: 'sma', n: 150, label: 'SMA 150 (≈ 30 W)', color: '#0b7285' },
+    { id: 'sma200', kind: 'sma', n: 200, label: 'SMA 200', color: '#c92a2a', on: true },
+  ],
+  W: [
+    { id: 'ema9',  kind: 'ema', n: 9,  label: 'EMA 9 W',  color: '#f59f00' },
+    { id: 'sma10', kind: 'sma', n: 10, label: 'SMA 10 W (≈ 50 T)', color: '#e8590c', on: true },
+    { id: 'sma20', kind: 'sma', n: 20, label: 'SMA 20 W', color: '#1f6feb' },
+    { id: 'sma30', kind: 'sma', n: 30, label: 'SMA 30 W (Weinstein)', color: '#0b7285', on: true },
+    { id: 'sma40', kind: 'sma', n: 40, label: 'SMA 40 W (≈ 200 T)', color: '#c92a2a', on: true },
+  ],
+};
+const CROSS_PAIR = { D: ['sma50', 'sma200'], W: ['sma10', 'sma40'] };
+const RANGE_DAYS = { '6M': 183, '1Y': 365, '2Y': 730, '5Y': 1826, MAX: Infinity };
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+             set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const ddmmyyyy = dt => { if (!dt) return '—'; const p2 = n => String(n).padStart(2, '0'); return `${p2(dt.getDate())}.${p2(dt.getMonth() + 1)}.${dt.getFullYear()}`; };
+function fmtPx(v){ if (v == null || isNaN(v)) return '—'; const a = Math.abs(v); return fmtDecimal(v, a >= 1000 ? 0 : a >= 10 ? 2 : a >= 1 ? 3 : 4); }
+function fmtSigned(v, d = 1, unit = ' %'){ if (v == null || isNaN(v)) return { text: '—', dir: 'flat' }; const r = Number(v.toFixed(d)); return { text: (r > 0 ? '+' : '') + fmtDecimal(r, d) + unit, dir: r > 0 ? 'up' : r < 0 ? 'down' : 'flat' }; }
+function niceStep(raw){ const p = Math.pow(10, Math.floor(Math.log10(raw || 1))); const n = raw / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
+function statusOf(m, todayIso){
+  const sn = (m.StatusName || '').trim().toLowerCase();
+  const termDate = !!(m.DateTerminated && m.DateTerminated < todayIso);
+  if (sn === 'terminated' || termDate) return 'terminated';
+  if (sn === 'inactive') return 'inactive';
+  if (!m.Status) return 'pending';
+  return 'active';
+}
+
+let tf = ls.get(TF_KEY, 'D') === 'W' ? 'W' : 'D';
+let range = RANGE_DAYS[ls.get(RANGE_KEY, '1Y')] ? ls.get(RANGE_KEY, '1Y') : '1Y';
+let opts = { macd: true, cross: true };
+try { opts = { ...opts, ...JSON.parse(ls.get(OPT_KEY, '{}')) }; } catch (e) {}
+const lineOn = {};
+for (const mode of ['D', 'W']) {
+  let saved = null; try { saved = JSON.parse(ls.get(LINES_KEY + mode, 'null')); } catch (e) {}
+  lineOn[mode] = new Set(Array.isArray(saved) ? saved : LINES[mode].filter(l => l.on).map(l => l.id));
+}
+
+let master = [], masterById = new Map();
+let curId = null, curCloses = [], curMaster = null;
+let scanRows = [], scanSort = { k: 'score', asc: false };
+
+// ---------------- Daten ----------------
+const MASTER_SQL = `SELECT sm.SecurityID, sm.SecurityName, sm.Currency, sm.Status, sm.DateTerminated, sm.DashboardGrouping,
+                           gp.ParameterName AS GroupName, sp.ParameterName AS StatusName
+                      FROM security_master sm
+                      LEFT JOIN security_parameter gp ON gp.ParameterID = sm.DashboardGrouping
+                      LEFT JOIN security_parameter sp ON sp.ParameterID = sm.Status
+                     ORDER BY sm.SecurityName COLLATE NOCASE ASC`;
+
+// Ein Schlusskurs je Tag (letzter Kurs des Tages, split-bereinigt), gesamte Historie
+async function loadCloses(secId){
+  const rows = await dbQuery(
+    `WITH d AS (
+       SELECT COALESCE(Price_adjusted, Price) AS Price, Price_date,
+              ROW_NUMBER() OVER (PARTITION BY substr(Price_date, 1, 10) ORDER BY Price_date DESC, id DESC) AS rn
+         FROM security_prices WHERE SecurityID = ?
+     ) SELECT Price, Price_date AS PriceDate FROM d WHERE rn = 1 ORDER BY Price_date ASC`,
+    [secId], 600000);
+  return rows.map(r => ({ Price: Number(r.Price), dt: parseSwissDateTime(r.PriceDate) }))
+             .filter(r => r.dt && isFinite(r.Price) && r.Price > 0);
+}
+
+async function init(){
+  try {
+    master = await dbQuery(MASTER_SQL, [], 3600000);
+    masterById = new Map(master.map(m => [String(m.SecurityID), m]));
+    const todayIso = nowZurichIsoDateString();
+    const sel = document.getElementById('secSel');
+    sel.innerHTML = master.map(m => {
+      const st = statusOf(m, todayIso);
+      return `<option value="${esc(m.SecurityID)}"${st === 'active' ? '' : ` data-status="${st}"`}>${esc(m.SecurityName)} · ${esc(m.SecurityID)}</option>`;
+    }).join('');
+    const urlId = new URLSearchParams(location.search).get('id');
+    const savedId = ls.get(SEC_KEY, null);
+    const firstActive = master.find(m => statusOf(m, todayIso) === 'active');
+    const start = [urlId, savedId, firstActive && String(firstActive.SecurityID)].find(id => id && masterById.has(String(id)));
+    if (!start) { document.getElementById('chart').innerHTML = '<div class="empty">Keine Securities vorhanden.</div>'; return; }
+    sel.value = start;
+    sel.onchange = () => selectSecurity(sel.value, true);
+    SelectSearch.attach(sel, { placeholder: 'Security suchen: Name oder ID' });
+
+    const groups = [...new Set(master.map(m => m.GroupName).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    document.getElementById('scanGroup').insertAdjacentHTML('beforeend', groups.map(g => `<option>${esc(g)}</option>`).join(''));
+
+    await Promise.all([selectSecurity(start, false), loadScanner()]);
+    document.getElementById('lastSynced').textContent = `Geladen: ${nowZurichString()}`;
+  } catch (e) {
+    document.getElementById('chart').innerHTML = `<div class="error">Fehler: ${esc(e.message)}</div>`;
+  }
+}
+
+async function selectSecurity(id, push){
+  curId = String(id);
+  curMaster = masterById.get(curId) || null;
+  ls.set(SEC_KEY, curId);
+  if (push) history.replaceState(null, '', `?id=${encodeURIComponent(curId)}`);
+  const sel = document.getElementById('secSel');
+  if (sel.value !== curId) { sel.value = curId; SelectSearch.attach(sel); }
+  document.getElementById('secLink').href = `security.html?id=${encodeURIComponent(curId)}`;
+  document.getElementById('chart').innerHTML = '<div class="empty">Loading…</div>';
+  document.getElementById('signals').innerHTML = '<div class="empty">Loading…</div>';
+  markScanRow();
+  try {
+    const closes = await loadCloses(curId);
+    if (curId !== String(id)) return;          // inzwischen andere Security gewählt
+    curCloses = closes;
+    const lastC = closes[closes.length - 1];
+    document.getElementById('asOf').textContent = lastC ? `Letzter Kurs ${fmtPx(lastC.Price)} ${curMaster?.Currency || ''} · ${ddmmyyyy(lastC.dt)}` : '';
+    renderChart();
+    renderSignals();
+  } catch (e) {
+    document.getElementById('chart').innerHTML = `<div class="error">Fehler: ${esc(e.message)}</div>`;
+    document.getElementById('signals').innerHTML = '';
+  }
+}
+
+// ---------------- Chart ----------------
+function renderChips(){
+  document.getElementById('chips').innerHTML = LINES[tf].map(l =>
+    `<label class="chip${lineOn[tf].has(l.id) ? ' on' : ''}" data-id="${l.id}"><input type="checkbox"${lineOn[tf].has(l.id) ? ' checked' : ''}><i style="border-color:${l.color}"></i>${esc(l.label)}</label>`).join('');
+}
+
+function renderChart(){
+  renderChips();
+  const box = document.getElementById('chart'), note = document.getElementById('chartNote');
+  const bars = tf === 'W' ? T.weekly(curCloses) : curCloses;
+  if (bars.length < 2) { box.innerHTML = '<div class="empty">Zu wenige Kurse für einen Chart.</div>'; note.textContent = ''; return; }
+  const px = bars.map(b => b.Price);
+  const series = LINES[tf].map(l => ({ ...l, vals: l.kind === 'ema' ? T.ema(px, l.n) : T.sma(px, l.n) }));
+  const visible = series.filter(s => lineOn[tf].has(s.id));
+  const m = T.macd(px);
+
+  // sichtbarer Ausschnitt (Linien sind auf der ganzen Historie gerechnet, damit sie am linken Rand stimmen)
+  const lastDt = bars[bars.length - 1].dt;
+  const from = RANGE_DAYS[range] === Infinity ? 0 : Math.max(0, bars.findIndex(b => (lastDt - b.dt) / 86400000 <= RANGE_DAYS[range]));
+  const idx = []; for (let i = from; i < bars.length; i++) idx.push(i);
+  const N = idx.length;
+
+  const showMacd = opts.macd && m.line.some(v => v != null);
+  const W = 960, L = 8, R = 62, T0 = 12, PH = 330, GAP = 26, MH = showMacd ? 110 : 0, B = 24;
+  const H = T0 + PH + (showMacd ? GAP + MH : 0) + B;
+  const x = k => L + (W - L - R) * (N === 1 ? 0.5 : k / (N - 1));
+
+  const vals = [];
+  for (const i of idx) { vals.push(px[i]); for (const s of visible) if (s.vals[i] != null) vals.push(s.vals[i]); }
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = (hi - lo) * 0.06 || hi * 0.02 || 1; lo -= pad; hi += pad;
+  const step = niceStep((hi - lo) / 6);
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const y = v => T0 + PH * (1 - (v - lo) / (hi - lo));
+  const axDec = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
+
+  let g = '';
+  for (let v = lo; v <= hi + step / 2; v += step) {
+    const yy = y(v).toFixed(1);
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#eef0f3"/>`;
+    g += `<text x="${W - R + 6}" y="${(+yy + 3).toFixed(1)}" font-size="11" fill="#6b7686">${fmtDecimal(v, axDec)}</text>`;
+  }
+  // x-Achse: Monats- bzw. Jahresmarken
+  const spanDays = (bars[idx[N - 1]].dt - bars[idx[0]].dt) / 86400000;
+  const yearly = spanDays > 900;
+  const axisBottom = T0 + PH + (showMacd ? GAP + MH : 0);
+  let lastKey = null, lastX = -999;
+  for (let k = 0; k < N; k++) {
+    const d = bars[idx[k]].dt;
+    const key = yearly ? d.getFullYear() : d.getFullYear() * 12 + d.getMonth();
+    if (key !== lastKey) {
+      if (lastKey !== null && x(k) - lastX > 46) {
+        const xx = x(k).toFixed(1);
+        g += `<line x1="${xx}" x2="${xx}" y1="${T0}" y2="${axisBottom}" stroke="#f4f5f7"/>`;
+        g += `<text x="${xx}" y="${axisBottom + 16}" text-anchor="middle" font-size="11" fill="#6b7686">${yearly ? d.getFullYear() : String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getFullYear()).slice(-2)}</text>`;
+        lastX = x(k);
+      }
+      lastKey = key;
+    }
+  }
+
+  const path = (arr, color, width, dash) => {
+    let d = '', pen = false;
+    for (let k = 0; k < N; k++) {
+      const v = arr[idx[k]];
+      if (v == null) { pen = false; continue; }
+      d += `${pen ? 'L' : 'M'}${x(k).toFixed(1)},${y(v).toFixed(1)}`; pen = true;
+    }
+    return d ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round"/>` : '';
+  };
+  let s = g;
+  for (const ser of visible) s += path(ser.vals, ser.color, 1.5);
+  s += path(px, PRICE_COLOR, 1.6);
+
+  // Golden/Death-Cross-Marker
+  const [fId, sId] = CROSS_PAIR[tf];
+  const fS = series.find(z => z.id === fId), sS = series.find(z => z.id === sId);
+  const cx = T.crosses(fS.vals, sS.vals).filter(c => c.i >= from);
+  if (opts.cross) {
+    for (const c of cx) {
+      const xx = x(c.i - from), yy = y(sS.vals[c.i]);
+      const up = c.type === 'golden', col = up ? '#1F8A6E' : '#C0293D';
+      const tri = up ? `M${xx - 6},${yy + 15} L${xx + 6},${yy + 15} L${xx},${yy + 5} Z` : `M${xx - 6},${yy - 15} L${xx + 6},${yy - 15} L${xx},${yy - 5} Z`;
+      s += `<path d="${tri}" fill="${col}"><title>${up ? 'Golden' : 'Death'} Cross ${ddmmyyyy(bars[c.i].dt)}</title></path>`;
+      s += `<circle cx="${xx.toFixed(1)}" cy="${yy.toFixed(1)}" r="3" fill="#fff" stroke="${col}" stroke-width="1.5"/>`;
+    }
+  }
+  // letzter Kurs als Marke an der Achse
+  const lastY = y(px[bars.length - 1]);
+  s += `<rect x="${W - R + 2}" y="${(lastY - 8).toFixed(1)}" width="${R - 4}" height="16" rx="3" fill="${PRICE_COLOR}"/>`;
+  s += `<text x="${W - R + 6}" y="${(lastY + 4).toFixed(1)}" font-size="11" fill="#fff">${fmtDecimal(px[bars.length - 1], axDec + 1)}</text>`;
+
+  // MACD-Panel
+  let my = null;
+  if (showMacd) {
+    const top = T0 + PH + GAP;
+    const mv = []; for (const i of idx) for (const a of [m.line, m.signal, m.hist]) if (a[i] != null) mv.push(a[i]);
+    const ma = Math.max(...mv.map(Math.abs)) || 1;
+    my = v => top + MH / 2 - (v / ma) * (MH / 2 - 4);
+    s += `<rect x="${L}" y="${top}" width="${W - L - R}" height="${MH}" fill="#fafbfc"/>`;
+    s += `<line x1="${L}" x2="${W - R}" y1="${my(0).toFixed(1)}" y2="${my(0).toFixed(1)}" stroke="#d0d5dd"/>`;
+    s += `<text x="${L + 4}" y="${top + 12}" font-size="10" fill="#98a2b3">MACD (12, 26, 9)</text>`;
+    const bw = Math.max(1, (W - L - R) / N * 0.7);
+    for (let k = 0; k < N; k++) {
+      const v = m.hist[idx[k]]; if (v == null) continue;
+      const y0 = my(0), y1 = my(v);
+      s += `<rect x="${(x(k) - bw / 2).toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0.5, Math.abs(y1 - y0)).toFixed(1)}" fill="${v >= 0 ? '#9fd4c1' : '#f0b2bc'}"/>`;
+    }
+    const mpath = (arr, color) => { let d = '', pen = false; for (let k = 0; k < N; k++) { const v = arr[idx[k]]; if (v == null) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${x(k).toFixed(1)},${my(v).toFixed(1)}`; pen = true; } return d ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.3"/>` : ''; };
+    s += mpath(m.line, '#1f6feb') + mpath(m.signal, '#e8590c');
+  }
+  s += `<line id="chCross" x1="0" x2="0" y1="${T0}" y2="${axisBottom}" stroke="#98a2b3" stroke-dasharray="3 3" visibility="hidden"/>`;
+  s += `<circle id="chDot" r="3.5" fill="${PRICE_COLOR}" visibility="hidden"/>`;
+  s += `<rect class="hit" x="${L}" y="${T0}" width="${W - L - R}" height="${axisBottom - T0}" fill="transparent"/>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Kurschart mit gleitenden Durchschnitten">${s}</svg><div class="tip" id="chTip"></div>`;
+
+  const notes = [];
+  const missing = visible.filter(z => z.vals.every(v => v == null));
+  if (missing.length) notes.push(`Zu wenig Historie für ${missing.map(z => z.label).join(', ')} (${bars.length} ${tf === 'W' ? 'Wochen' : 'Handelstage'}).`);
+  if (opts.cross) notes.push(`▲ Golden / ▼ Death Cross = ${fS.label.split(' (')[0]} kreuzt ${sS.label.split(' (')[0]}${cx.length ? '' : ' (keine im Ausschnitt)'}.`);
+  note.textContent = notes.join(' ');
+
+  // Hover
+  const svg = box.querySelector('svg'), tip = document.getElementById('chTip');
+  const cross = document.getElementById('chCross'), dot = document.getElementById('chDot');
+  const ccy = curMaster?.Currency || '';
+  function move(ev){
+    const rc = svg.getBoundingClientRect();
+    const vx = (ev.clientX - rc.left) * W / rc.width;
+    const k = Math.max(0, Math.min(N - 1, Math.round((vx - L) / ((W - L - R) / Math.max(1, N - 1)))));
+    const i = idx[k], xx = x(k);
+    let h = `<b>${tf === 'W' ? 'Woche bis ' : ''}${ddmmyyyy(bars[i].dt)}</b>`;
+    h += `<div><span class="k"><i style="border-color:${PRICE_COLOR}"></i>Kurs</span>${fmtPx(px[i])} ${esc(ccy)}</div>`;
+    for (const z of visible) if (z.vals[i] != null) {
+      const d = fmtSigned((px[i] / z.vals[i] - 1) * 100);
+      h += `<div><span class="k"><i style="border-color:${z.color}"></i>${esc(z.label.split(' (')[0])}</span>${fmtPx(z.vals[i])} <span class="${d.dir}">${d.text}</span></div>`;
+    }
+    if (showMacd && m.line[i] != null) h += `<div><span class="k">MACD / Signal</span>${fmtDecimal(m.line[i], 3)} / ${m.signal[i] == null ? '—' : fmtDecimal(m.signal[i], 3)}</div>`;
+    tip.innerHTML = h; tip.style.display = 'block';
+    cross.setAttribute('x1', xx); cross.setAttribute('x2', xx); cross.setAttribute('visibility', 'visible');
+    dot.setAttribute('cx', xx); dot.setAttribute('cy', y(px[i])); dot.setAttribute('visibility', 'visible');
+    const pxl = xx * rc.width / W, tw = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(rc.width - tw, pxl + 14 + tw > rc.width ? pxl - tw - 14 : pxl + 14)) + 'px';
+    tip.style.top = Math.max(0, (ev.clientY - rc.top) - 30) + 'px';
+  }
+  svg.addEventListener('mousemove', move);
+  svg.addEventListener('mouseleave', () => { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); });
+}
+
+// ---------------- Signale ----------------
+function card(title, value, sub, cls, extra = ''){
+  return `<div class="sig ${cls || ''}"><h4>${esc(title)}</h4><div class="v">${value}</div>${sub ? `<div class="s">${sub}</div>` : ''}${extra}</div>`;
+}
+const agoText = n => n === 0 ? 'heute' : n === 1 ? 'vor 1 Handelstag' : `vor ${n} Handelstagen`;
+
+function renderSignals(){
+  const box = document.getElementById('signals');
+  const a = T.analyze(curCloses);
+  if (a.n < 30) { box.innerHTML = `<div class="empty">Zu wenige Tageskurse (${a.n}) für Signale.</div>`; return; }
+  const out = [];
+  const ccy = esc(curMaster?.Currency || '');
+
+  // Trend-Ampel
+  const sc = a.scoreOf ? a.score / a.scoreOf : 0;
+  out.push(card('Trend-Ampel', `${a.score} / ${a.scoreOf}`, sc >= 0.8 ? 'intakter Aufwärtstrend' : sc <= 0.2 ? 'intakter Abwärtstrend' : 'gemischtes Bild',
+    sc >= 0.8 ? 'good' : sc <= 0.2 ? 'bad' : 'neutral',
+    `<ul>${a.checks.map(c => `<li class="${c.ok == null ? '' : c.ok ? 'ok' : 'no'}">${esc(c.label)}${c.ok == null ? ' (zu wenig Daten)' : ''}</li>`).join('')}</ul>`));
+
+  // Trendfilter SMA 200
+  if (a.sma200 != null) {
+    const d = fmtSigned(a.dist200);
+    out.push(card('Trendfilter SMA 200', `<span class="${d.dir}">${a.price > a.sma200 ? 'Kurs darüber' : 'Kurs darunter'}</span>`,
+      `SMA 200 ${fmtPx(a.sma200)} ${ccy} · Abstand <span class="${d.dir}">${d.text}</span><br>${a.price > a.sma200 ? 'Long-Umfeld' : 'Vorsicht: unter der Langfristlinie'}`,
+      a.price > a.sma200 ? 'good' : 'bad'));
+  } else out.push(card('Trendfilter SMA 200', '—', `Erst ab 200 Tageskursen (vorhanden: ${a.n}).`, 'neutral'));
+
+  // Golden / Death Cross
+  if (a.cross) {
+    const g = a.cross.type === 'golden';
+    out.push(card(g ? 'Golden Cross' : 'Death Cross', `<span class="${g ? 'up' : 'down'}">${ddmmyyyy(a.cross.dt)}</span>`,
+      `SMA 50 kreuzte SMA 200 ${g ? 'nach oben' : 'nach unten'} · ${agoText(a.cross.barsAgo)}<br>Kurs damals ${fmtPx(a.cross.price)}, seither <span class="${fmtSigned((a.price / a.cross.price - 1) * 100).dir}">${fmtSigned((a.price / a.cross.price - 1) * 100).text}</span>`,
+      a.cross.barsAgo <= RECENT_CROSS_BARS ? 'alert' : g ? 'good' : 'bad'));
+  } else if (a.goldenState != null) {
+    out.push(card('SMA 50 vs. SMA 200', a.goldenState ? '<span class="up">50 über 200</span>' : '<span class="down">50 unter 200</span>', `Keine Kreuzung seit ${ddmmyyyy(a.crossSearchFrom)} (ab dann ist der SMA 200 berechenbar).`, a.goldenState ? 'good' : 'bad'));
+  } else out.push(card('Golden / Death Cross', '—', 'Erst ab 200 Tageskursen.', 'neutral'));
+
+  // Steigung
+  if (a.slope200 != null || a.slope50 != null) {
+    const s2 = fmtSigned(a.slope200, 2), s5 = fmtSigned(a.slope50, 2);
+    const lbl = a.trend200 === 'up' ? 'steigend' : a.trend200 === 'down' ? 'fallend' : a.trend200 === 'flat' ? 'flach' : '—';
+    out.push(card('Steigung', `SMA 200 <span class="${a.trend200 === 'up' ? 'up' : a.trend200 === 'down' ? 'down' : 'flat'}">${lbl}</span>`,
+      `SMA 200 über 20 T: <span class="${s2.dir}">${s2.text}</span><br>SMA 50 über 10 T: <span class="${s5.dir}">${s5.text}</span>`,
+      a.trend200 === 'up' ? 'good' : a.trend200 === 'down' ? 'bad' : 'neutral'));
+  }
+
+  // Abstand / Überdehnung
+  if (a.dist50 != null) {
+    const d5 = fmtSigned(a.dist50), d2 = fmtSigned(a.dist20);
+    out.push(card('Abstand zum MA', `<span class="${d5.dir}">${d5.text}</span> <span class="muted">zu SMA 50</span>`,
+      `zu SMA 20: <span class="${d2.dir}">${d2.text}</span>${a.dist50Pctl != null ? `<br>grösser als ${fmtDecimal(a.dist50Pctl, 0)} % der eigenen Historie${a.stretched ? ' – <b class="warn">überdehnt</b>, Mean-Reversion-Risiko' : ''}` : ''}`,
+      a.stretched ? 'alert' : 'neutral'));
+  }
+
+  // Bündelung
+  if (a.bundle != null) {
+    out.push(card('MA-Bündelung', `${fmtDecimal(a.bundle, 1)} %`, a.bundled ? '<b class="warn">SMA 20/50/200 eng beieinander</b>: Konsolidierung, oft vor einem Ausbruch' : 'Spannweite SMA 20/50/200 relativ zum Kurs (Bündelung ab ≤ 3 %)',
+      a.bundled ? 'alert' : 'neutral'));
+  }
+
+  // Pullback
+  out.push(card('Pullback an den MA', a.pullback ? `<span class="up">an ${a.pullback}</span>` : a.uptrend ? 'kein Rücksetzer' : 'kein Aufwärtstrend',
+    a.pullback ? 'Rücksetzer im Aufwärtstrend: klassische Einstiegszone' : a.uptrend ? 'Aufwärtstrend intakt, Kurs aber nicht nahe SMA 20/50' : 'Setzt Kurs > SMA 200 und steigenden SMA 50 über SMA 200 voraus',
+    a.pullback ? 'good' : 'neutral'));
+
+  // MACD
+  if (a.macd != null && a.macdSignal != null) {
+    const bull = a.macd > a.macdSignal;
+    out.push(card('MACD (12, 26, 9)', bull ? '<span class="up">über Signallinie</span>' : '<span class="down">unter Signallinie</span>',
+      `MACD ${fmtDecimal(a.macd, 3)} · Signal ${fmtDecimal(a.macdSignal, 3)} · Histogramm ${fmtDecimal(a.macdHist, 3)}${a.macdCross ? `<br>letzte Kreuzung ${ddmmyyyy(a.macdCross.dt)} (${agoText(a.macdCross.barsAgo)})` : ''}<br>MACD ${a.macd > 0 ? 'über' : 'unter'} der Nulllinie`,
+      bull ? 'good' : 'bad'));
+  }
+
+  // RSI
+  if (a.rsi != null) {
+    const r = a.rsi;
+    out.push(card('RSI 14', fmtDecimal(r, 0), r >= 70 ? '<b class="warn">überkauft</b> (≥ 70)' : r <= 30 ? '<b class="warn">überverkauft</b> (≤ 30)' : 'neutral (30–70); Bestätigung für MA-Signale',
+      r >= 70 || r <= 30 ? 'alert' : 'neutral'));
+  }
+
+  // Weinstein
+  const w = a.weinstein;
+  if (w) {
+    const names = { 1: 'Basis (Bodenbildung)', 2: 'Aufwärtstrend', 3: 'Top (Verteilung)', 4: 'Abwärtstrend' };
+    const sl = fmtSigned(w.slope, 2);
+    out.push(card('Weinstein-Stage (30 W)', `Stage ${w.stage} <span class="muted" style="font-size:13px;font-weight:500">${names[w.stage]}</span>`,
+      `Wochenkurs ${w.above ? 'über' : 'unter'} der 30-Wochen-Linie (${fmtPx(w.ma30)})<br>Steigung über 4 Wochen: <span class="${sl.dir}">${sl.text}</span>`,
+      w.stage === 2 ? 'good' : w.stage === 4 ? 'bad' : 'neutral'));
+  } else out.push(card('Weinstein-Stage (30 W)', '—', 'Erst ab rund 35 Wochen Historie.', 'neutral'));
+
+  box.innerHTML = out.join('');
+}
+
+// ---------------- Scanner ----------------
+async function loadScanner(){
+  const body = document.getElementById('scanBody');
+  try {
+    const prices = await dbRecentDailyPrices(420);
+    const todayIso = nowZurichIsoDateString();
+    const bySec = new Map();
+    for (const p of prices) { const k = String(p.SecurityID); if (!bySec.has(k)) bySec.set(k, []); bySec.get(k).push(p); }
+    const rows = []; let short = 0, stale = 0;
+    const now = Date.now();
+    for (const m of master) {
+      if (statusOf(m, todayIso) !== 'active') continue;
+      let closes = dailyCloses(bySec.get(String(m.SecurityID)) || []).filter(c => c.Price > 0);
+      // dbRecentDailyPrices liefert zusätzlich den letzten Kurs VOR dem Fenster: Lücke abschneiden
+      if (closes.length > 1 && (closes[1].dt - closes[0].dt) > 10 * 86400000) closes = closes.slice(1);
+      if (!closes.length) continue;
+      if (now - closes[closes.length - 1].dt.getTime() > 21 * 86400000) { stale++; continue; }
+      if (closes.length < MIN_SCAN_BARS) { short++; continue; }
+      const a = T.analyze(closes.map(c => ({ dt: c.dt, Price: Number(c.Price) })));
+      const tags = [];
+      if (a.cross && a.cross.barsAgo <= RECENT_CROSS_BARS) tags.push(a.cross.type === 'golden' ? ['good', 'Golden Cross'] : ['bad', 'Death Cross']);
+      if (a.pullback) tags.push(['good', 'Pullback ' + a.pullback]);
+      if (a.stretched) tags.push(['alert', 'Überdehnt']);
+      if (a.bundled) tags.push(['info', 'Bündelung']);
+      if (a.rsi >= 70) tags.push(['alert', 'RSI überkauft']);
+      if (a.rsi <= 30) tags.push(['alert', 'RSI überverkauft']);
+      rows.push({ id: String(m.SecurityID), name: m.SecurityName, group: m.GroupName || '', a, tags,
+        score: a.scoreOf ? a.score / a.scoreOf : null, dist50: a.dist50, dist200: a.dist200, slope200: a.slope200, rsi: a.rsi,
+        cross: a.cross ? (a.cross.type === 'golden' ? 1 : -1) * (1e6 - a.cross.barsAgo) : a.goldenState == null ? null : a.goldenState ? 1 : -1 });
+    }
+    scanRows = rows;
+    const info = [`${rows.length} aktive Securities`];
+    if (short) info.push(`${short} mit weniger als ${MIN_SCAN_BARS} Tageskursen ausgelassen`);
+    if (stale) info.push(`${stale} ohne Kurs seit 3 Wochen ausgelassen`);
+    document.getElementById('scanInfo').textContent = info.join(' · ');
+    renderScanner();
+  } catch (e) {
+    body.innerHTML = `<tr><td colspan="8" class="error">Fehler: ${esc(e.message)}</td></tr>`;
+  }
+}
+
+function renderScanner(){
+  const q = document.getElementById('scanQ').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const grp = document.getElementById('scanGroup').value;
+  const sig = document.getElementById('scanSignal').value;
+  const words = q.split(/\s+/).filter(Boolean);
+  const match = r => {
+    if (grp && r.group !== grp) return false;
+    if (words.length) { const hay = (r.name + ' ' + r.id).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (!words.every(w => hay.includes(w))) return false; }
+    const a = r.a;
+    switch (sig) {
+      case 'hint': return r.tags.length > 0;
+      case 'golden': return a.cross && a.cross.type === 'golden' && a.cross.barsAgo <= RECENT_CROSS_BARS;
+      case 'death': return a.cross && a.cross.type === 'death' && a.cross.barsAgo <= RECENT_CROSS_BARS;
+      case 'pullback': return !!a.pullback;
+      case 'stretched': return !!a.stretched;
+      case 'bundled': return !!a.bundled;
+      case 'above200': return a.dist200 != null && a.dist200 > 0;
+      case 'below200': return a.dist200 != null && a.dist200 < 0;
+    }
+    return true;
+  };
+  const { k, asc } = scanSort;
+  const list = scanRows.filter(match).sort((x, y) => {
+    const a = x[k], b = y[k];
+    if (k === 'name') return asc ? a.localeCompare(b) : b.localeCompare(a);
+    if (a == null && b == null) return x.name.localeCompare(y.name);
+    if (a == null) return 1; if (b == null) return -1;
+    return (asc ? a - b : b - a) || x.name.localeCompare(y.name);
+  });
+  document.querySelectorAll('#scanTable thead th[data-k]').forEach(th => {
+    th.classList.toggle('sorted', th.dataset.k === k); th.classList.toggle('asc', th.dataset.k === k && asc);
+  });
+  const body = document.getElementById('scanBody');
+  if (!list.length) { body.innerHTML = `<tr><td colspan="8" class="empty">${scanRows.length ? 'Keine Treffer.' : 'Keine Securities mit genügend Historie.'}</td></tr>`; return; }
+  body.innerHTML = list.map(r => {
+    const a = r.a, d5 = fmtSigned(a.dist50), d2 = fmtSigned(a.dist200), sl = fmtSigned(a.slope200, 2);
+    const dots = a.checks.map(c => `<span class="${c.ok ? 'ok' : 'no'}" title="${esc(c.label)}">●</span>`).join('');
+    let cx = '—';
+    if (a.cross) cx = `<span class="${a.cross.type === 'golden' ? 'up' : 'down'}">${a.cross.type === 'golden' ? '▲ Golden' : '▼ Death'}</span> <span class="muted">${ddmmyyyy(a.cross.dt)}</span>`;
+    else if (a.goldenState != null) cx = `<span class="${a.goldenState ? 'up' : 'down'}" title="Keine Kreuzung seit ${ddmmyyyy(a.crossSearchFrom)}">${a.goldenState ? '50 über 200' : '50 unter 200'}</span> <span class="muted">seit &lt; ${ddmmyyyy(a.crossSearchFrom)}</span>`;
+    const rsiCls = a.rsi >= 70 || a.rsi <= 30 ? 'warn' : '';
+    return `<tr data-id="${esc(r.id)}"${r.id === curId ? ' class="cur"' : ''}>
+      <td class="sname" title="${esc(r.name)} · ${esc(r.id)}">${esc(r.name)}</td>
+      <td class="dots">${dots} <span class="muted mono">${a.score}/${a.scoreOf}</span></td>
+      <td class="num ${d5.dir}">${d5.text}</td>
+      <td class="num ${d2.dir}">${d2.text}</td>
+      <td>${cx}</td>
+      <td class="num ${sl.dir}">${sl.text}</td>
+      <td class="num ${rsiCls}">${a.rsi == null ? '—' : fmtDecimal(a.rsi, 0)}</td>
+      <td>${r.tags.map(([c, t]) => `<span class="tag ${c}">${esc(t)}</span>`).join('')}</td>
+    </tr>`;
+  }).join('');
+}
+function markScanRow(){ document.querySelectorAll('#scanBody tr[data-id]').forEach(tr => tr.classList.toggle('cur', tr.dataset.id === curId)); }
+
+// ---------------- Bedienung ----------------
+(function(){
+  const segInit = (id, get, set) => {
+    const seg = document.getElementById(id);
+    const apply = () => seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === get()));
+    seg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); apply(); if (curCloses.length) renderChart(); });
+    apply();
+  };
+  segInit('tfSeg', () => tf, v => { tf = v; ls.set(TF_KEY, v); });
+  segInit('rangeSeg', () => range, v => { range = v; ls.set(RANGE_KEY, v); });
+  document.getElementById('chips').addEventListener('click', e => {
+    const c = e.target.closest('.chip'); if (!c) return;
+    e.preventDefault();
+    const set = lineOn[tf];
+    set.has(c.dataset.id) ? set.delete(c.dataset.id) : set.add(c.dataset.id);
+    ls.set(LINES_KEY + tf, JSON.stringify([...set]));
+    renderChart();
+  });
+  for (const [id, key] of [['showMacd', 'macd'], ['showCross', 'cross']]) {
+    const cb = document.getElementById(id);
+    cb.checked = !!opts[key];
+    cb.addEventListener('change', () => { opts[key] = cb.checked; ls.set(OPT_KEY, JSON.stringify(opts)); if (curCloses.length) renderChart(); });
+  }
+  document.getElementById('scanQ').addEventListener('input', renderScanner);
+  document.getElementById('scanGroup').addEventListener('change', renderScanner);
+  document.getElementById('scanSignal').addEventListener('change', renderScanner);
+  document.querySelector('#scanTable thead').addEventListener('click', e => {
+    const th = e.target.closest('th[data-k]'); if (!th) return;
+    const k = th.dataset.k;
+    scanSort = scanSort.k === k ? { k, asc: !scanSort.asc } : { k, asc: k === 'name' };
+    renderScanner();
+  });
+  document.getElementById('scanBody').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    selectSecurity(tr.dataset.id, true);
+    document.querySelector('.board').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+})();
+
+init();
+</script>
+  <script src="assets/improvements-button.js" data-app="securitydashboard"></script>
+</body>
+</html>
