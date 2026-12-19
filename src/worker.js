@@ -1,7 +1,8 @@
 // securitydashboard Worker
 //
 // Serves the static frontend (public/, via the ASSETS binding) and a small
-// same-origin API on /api/* backed by the D1 database "securities".
+// same-origin API on /api/* backed by the D1 database "securities" (plus read
+// access to "news" for /api/news and "db_admin" for /api/improvements).
 //
 // Everything lives under one hostname (security.munot.app), so the Cloudflare
 // Access login cookie is first-party: no cross-origin cookie problems, no
@@ -45,6 +46,12 @@ export default {
       }
       if (url.pathname === '/api/securityprices.csv' && request.method === 'GET') {
         return await handleValuationCsv(env, url);
+      }
+      if (url.pathname === '/api/news' && request.method === 'GET') {
+        return await handleNews(env, url);
+      }
+      if (url.pathname === '/api/news/read' && request.method === 'POST') {
+        return await handleNewsRead(request, env);
       }
       return json({ error: 'not found' }, 404);
     } catch (err) {
@@ -108,6 +115,94 @@ async function handleImprovement(request, env) {
     'INSERT INTO improvement_tasks (SourceApp, SourceUrl, Title, Note, Priority) VALUES (?, ?, ?, ?, ?)'
   ).bind(sourceApp, clip(b.sourceUrl, 500) || null, title, clip(b.note, 4000) || null, priority).run();
   return json({ ok: true, TaskID: r.meta.last_row_id }, 201);
+}
+
+// --------------------------------------------------------------- /api/news
+// Security-specific news from the D1 database "news" (filled by news-worker: RSS feeds, Yahoo
+// Finance per ticker, Google News search). news-worker links articles to securities in
+// article_securities (security_id = security_master.SecurityID) with a match_type:
+//   yahoo_ticker / google_search  - fetched for this very security
+//   name                          - security name or alias found in title/summary
+//   yahoo_related                 - Yahoo listed the ticker as related (weakest link)
+// GET  /api/news?security_id=N[&direct=1][&unread=1][&q=text][&limit=30][&offset=0]
+//      direct=1 leaves out yahoo_related links. Answers the page of articles plus counts.
+// POST /api/news/read { ids: [...], read: true|false }  sets/clears articles.read_at
+//      (the same read flag the news-worker dashboard uses).
+const NEWS_INDIRECT = 'yahoo_related';
+
+async function handleNews(env, url) {
+  if (!env.NEWS_DB) return json({ error: 'NEWS_DB binding missing' }, 503);
+  const q = url.searchParams;
+  const secId = Number(q.get('security_id'));
+  if (!Number.isInteger(secId) || secId <= 0) return json({ error: 'security_id required' }, 400);
+  const limit = clampInt(q.get('limit'), 1, 100, 30);
+  const offset = clampInt(q.get('offset'), 0, 100000, 0);
+
+  const where = ['x.security_id = ?'];
+  const params = [secId];
+  if (q.get('direct') === '1') { where.push('x.match_type <> ?'); params.push(NEWS_INDIRECT); }
+  if (q.get('unread') === '1') where.push('a.read_at IS NULL');
+  const terms = String(q.get('q') || '').replace(/["*():^]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 10)
+    .map((t) => '"' + t + '"*');
+  if (terms.length) {
+    where.push('a.id IN (SELECT rowid FROM articles_fts WHERE articles_fts MATCH ?)');
+    params.push(terms.join(' '));
+  }
+  const since7d = new Date(Date.now() - 7 * 864e5).toISOString();
+
+  const [page, counts] = await env.NEWS_DB.batch([
+    env.NEWS_DB.prepare(
+      `SELECT a.id, s.name AS source_name, a.topic, a.title, a.summary, a.url, a.image_url, a.author, a.language,
+              a.published_at, a.read_at, x.match_type, x.matched_text,
+              (SELECT group_concat(t.tag, ', ') FROM article_tags t WHERE t.article_id = a.id) AS tags
+         FROM article_securities x
+         JOIN articles a ON a.id = x.article_id
+         JOIN sources s ON s.id = a.source_id
+        WHERE ${where.join(' AND ')}
+        ORDER BY COALESCE(a.published_at, a.first_seen_at) DESC, a.id DESC
+        LIMIT ? OFFSET ?`
+    ).bind(...params, limit, offset),
+    env.NEWS_DB.prepare(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN x.match_type <> ? THEN 1 ELSE 0 END) AS direct,
+              SUM(CASE WHEN a.published_at >= ? THEN 1 ELSE 0 END) AS last_7d,
+              SUM(CASE WHEN a.published_at >= ? AND x.match_type <> ? THEN 1 ELSE 0 END) AS direct_7d,
+              SUM(CASE WHEN a.read_at IS NULL THEN 1 ELSE 0 END) AS unread,
+              MAX(a.published_at) AS latest
+         FROM article_securities x JOIN articles a ON a.id = x.article_id
+        WHERE x.security_id = ?`
+    ).bind(NEWS_INDIRECT, since7d, since7d, NEWS_INDIRECT, secId),
+  ]);
+  const c = (counts.results && counts.results[0]) || {};
+  const articles = (page.results || []).map((r) => ({ ...r, tags: r.tags ? r.tags.split(', ') : [] }));
+  return json({
+    security_id: secId, limit, offset, count: articles.length,
+    counts: {
+      total: c.total || 0, direct: c.direct || 0, last_7d: c.last_7d || 0, direct_7d: c.direct_7d || 0,
+      unread: c.unread || 0, latest: c.latest || null,
+    },
+    articles,
+  });
+}
+
+async function handleNewsRead(request, env) {
+  if (!env.NEWS_DB) return json({ error: 'NEWS_DB binding missing' }, 503);
+  let b;
+  try { b = await request.json(); } catch (e) { return json({ error: 'invalid JSON' }, 400); }
+  const ids = [...new Set((Array.isArray(b && b.ids) ? b.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 200);
+  if (!ids.length) return json({ error: 'ids[] required' }, 400);
+  const read = b.read !== false;
+  const val = read ? new Date().toISOString() : null;
+  const sql = read
+    ? 'UPDATE articles SET read_at = ? WHERE id = ? AND read_at IS NULL'
+    : 'UPDATE articles SET read_at = ? WHERE id = ?';
+  const out = await env.NEWS_DB.batch(ids.map((id) => env.NEWS_DB.prepare(sql).bind(val, id)));
+  return json({ read_at: val, changed: out.reduce((n, r) => n + (r.meta ? r.meta.changes : 0), 0) });
+}
+
+function clampInt(v, min, max, def) {
+  const n = parseInt(v, 10);
+  return Number.isNaN(n) ? def : Math.max(min, Math.min(max, n));
 }
 
 // ------------------------------------------------ /api/securityprices.csv

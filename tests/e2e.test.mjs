@@ -29,8 +29,31 @@ INSERT INTO security_prices (SecurityID, Price, Price_adjusted, Price_date, sour
 `);
 const adminDb = new DatabaseSync(':memory:');
 adminDb.exec("CREATE TABLE improvement_tasks (TaskID INTEGER PRIMARY KEY AUTOINCREMENT, SourceApp TEXT NOT NULL, SourceUrl TEXT, Title TEXT NOT NULL, Note TEXT, Status TEXT NOT NULL DEFAULT 'open', Priority TEXT DEFAULT 'normal', CreatedAt TEXT NOT NULL DEFAULT (datetime('now')), UpdatedAt TEXT, CompletedAt TEXT)");
+// D1 "news" (owned by news-worker): only the tables /api/news reads.
+const newsDb = new DatabaseSync(':memory:');
+const recent = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+newsDb.exec(`
+CREATE TABLE sources (id TEXT PRIMARY KEY, name TEXT NOT NULL, homepage TEXT NOT NULL, language TEXT NOT NULL DEFAULT 'de');
+CREATE TABLE articles (id INTEGER PRIMARY KEY AUTOINCREMENT, source_id TEXT NOT NULL REFERENCES sources(id), url TEXT NOT NULL UNIQUE, guid TEXT, title TEXT NOT NULL, summary TEXT, image_url TEXT, author TEXT, topic TEXT NOT NULL DEFAULT 'Allgemein', language TEXT NOT NULL DEFAULT 'de', title_key TEXT NOT NULL, published_at TEXT, first_seen_at TEXT NOT NULL, updated_at TEXT NOT NULL, read_at TEXT);
+CREATE VIRTUAL TABLE articles_fts USING fts5(title, summary, content='articles', content_rowid='id', tokenize='unicode61 remove_diacritics 2');
+CREATE TABLE article_tags (article_id INTEGER NOT NULL, tag TEXT NOT NULL, PRIMARY KEY (article_id, tag));
+CREATE TABLE article_securities (article_id INTEGER NOT NULL, security_id INTEGER NOT NULL, ticker TEXT, match_type TEXT NOT NULL, matched_text TEXT, created_at TEXT NOT NULL, PRIMARY KEY (article_id, security_id));
+INSERT INTO sources VALUES ('yahoo','Yahoo Finance','https://finance.yahoo.com','en'),('nzz','NZZ','https://nzz.ch','de');
+`);
+const addArticle = newsDb.prepare("INSERT INTO articles (id, source_id, url, title, summary, title_key, published_at, first_seen_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)");
+[[1, 'yahoo', 'Held Stock beats earnings', 'Quarterly results above estimates', recent(2)],
+ [2, 'nzz', 'Märkte im Überblick', 'Auch Held Stock legte zu', recent(30)],
+ [3, 'yahoo', 'Peers rally', null, recent(24 * 20)],
+ [4, 'yahoo', 'Unrelated news', null, recent(1)]].forEach(([id, src, title, sum, pub]) => {
+  addArticle.run(id, src, 'https://ex.com/' + id, title, sum, 'k' + id, pub, pub, pub);
+});
+newsDb.exec(`
+INSERT INTO articles_fts (rowid, title, summary) SELECT id, title, summary FROM articles;
+INSERT INTO article_tags VALUES (1,'Unternehmen'),(1,'Motley Fool');
+INSERT INTO article_securities VALUES (1,10,'HLD','yahoo_ticker',NULL,'x'),(2,10,'HLD','name','Held Stock','x'),(3,10,'HLD','yahoo_related',NULL,'x'),(4,13,'UNU','yahoo_ticker',NULL,'x');
+`);
 const env = {
-  DB: makeD1(d1db), ADMIN_DB: makeD1(adminDb), ASSETS: { fetch: async () => new Response('asset') },
+  DB: makeD1(d1db), ADMIN_DB: makeD1(adminDb), NEWS_DB: makeD1(newsDb), ASSETS: { fetch: async () => new Response('asset') },
   ACCESS_TEAM_DOMAIN: access.team, ACCESS_AUD: access.aud,
 };
 
@@ -120,6 +143,50 @@ test('/api/improvements: writes into the shared improvement_tasks table, validat
   assert.equal((await call('/api/improvements')).status, 404); // GET not offered
 });
 
+test('/api/news: articles linked to one security, newest first, filters and counts', async () => {
+  const get = async (q) => { const r = await call('/api/news?' + q); return [r.status, await r.json()]; };
+  let [st, b] = await get('security_id=10');
+  assert.equal(st, 200);
+  assert.deepEqual(b.articles.map((a) => a.id), [1, 2, 3]);
+  assert.deepEqual(b.counts, { ...b.counts, total: 3, direct: 2, last_7d: 2, direct_7d: 2, unread: 3 });
+  assert.equal(b.articles[0].source_name, 'Yahoo Finance');
+  assert.deepEqual(b.articles[0].tags.sort(), ['Motley Fool', 'Unternehmen']);
+  assert.equal(b.articles[1].matched_text, 'Held Stock');
+
+  [, b] = await get('security_id=10&direct=1');
+  assert.deepEqual(b.articles.map((a) => a.id), [1, 2]);            // yahoo_related left out
+  [, b] = await get('security_id=10&q=uberblick');                    // FTS, diacritics folded, prefix
+  assert.deepEqual(b.articles.map((a) => a.id), [2]);
+  [, b] = await get('security_id=10&q=' + encodeURIComponent('"):*'));  // FTS syntax stripped
+  assert.equal(b.articles.length, 3);
+  [, b] = await get('security_id=10&limit=1&offset=1');
+  assert.deepEqual(b.articles.map((a) => a.id), [2]);
+  [, b] = await get('security_id=12');
+  assert.equal(b.articles.length, 0);
+  assert.equal(b.counts.total, 0);
+
+  assert.equal((await get('security_id=abc'))[0], 400);
+  assert.equal((await get(''))[0], 400);
+  assert.equal((await call('/api/news?security_id=10', { jwt: null })).status, 401);
+  assert.equal((await worker.fetch(new Request(ORIGIN + '/api/news?security_id=10', { headers: { 'Cf-Access-Jwt-Assertion': await access.token() } }), { ...env, NEWS_DB: undefined })).status, 503);
+});
+
+test('/api/news/read: sets and clears read_at, then unread filter', async () => {
+  let r = await call('/api/news/read', { method: 'POST', body: { ids: [1, 2, '2', 'x'] } });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).changed, 2);
+  assert.ok(newsDb.prepare('SELECT read_at FROM articles WHERE id = 1').get().read_at);
+  let b = await (await call('/api/news?security_id=10&unread=1')).json();
+  assert.deepEqual(b.articles.map((a) => a.id), [3]);
+  assert.equal(b.counts.unread, 1);
+  r = await call('/api/news/read', { method: 'POST', body: { ids: [1], read: false } });
+  assert.equal((await r.json()).read_at, null);
+  assert.equal(newsDb.prepare('SELECT read_at FROM articles WHERE id = 1').get().read_at, null);
+  assert.equal((await call('/api/news/read', { method: 'POST', body: { ids: [] } })).status, 400);
+  assert.equal((await call('/api/news/read', { method: 'POST', jwt: null, body: { ids: [1] } })).status, 401);
+  newsDb.exec('UPDATE articles SET read_at = NULL');
+});
+
 test('/api/securityprices.csv: active + pinned securities only, latest price, sorted', async () => {
   const r = await call('/api/securityprices.csv');
   assert.equal(r.status, 200);
@@ -137,6 +204,7 @@ test('service tokens (no e-mail) may only read the valuation CSV', async () => {
   assert.equal((await call('/api/me', { jwt: svc })).status, 403);
   assert.equal((await db([{ sql: 'SELECT 1' }], { jwt: svc })).status, 403);
   assert.equal((await call('/api/improvements', { method: 'POST', jwt: svc, body: { sourceApp: 'x', title: 'y' } })).status, 403);
+  assert.equal((await call('/api/news?security_id=10', { jwt: svc })).status, 403);
   assert.equal((await db([{ sql: 'SELECT 1' }])).status, 200); // normal user unaffected
 });
 

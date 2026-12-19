@@ -11,7 +11,7 @@ Browser ──► security.munot.app ──► Cloudflare Access (Google-Login)
 | Pfad | Inhalt |
 |---|---|
 | `public/` | Seiten + `assets/db-data.js` (DB-Zugriff über `POST /api/db`, Cache, Datums-/Währungshelfer) |
-| `src/worker.js` | API: `/api/db` (SELECT/INSERT/UPDATE/DELETE als Batch = Transaktion), `/api/securityprices.csv`, `/api/me`; prüft das Access-JWT |
+| `src/worker.js` | API: `/api/db` (SELECT/INSERT/UPDATE/DELETE als Batch = Transaktion), `/api/securityprices.csv`, `/api/news` (+ `/api/news/read`), `/api/me`; prüft das Access-JWT |
 | `wrangler.jsonc` | Worker-Konfiguration (Assets, D1-Binding, Custom Domain, Access-Variablen) |
 | `tools/access-import/` | Lokales Download-Skript für den MS-Access-Import (Service Token) |
 | `migrations/` | D1-Schema-Dokumentation (Schemaänderungen nur hier, nicht aus dem Browser) |
@@ -30,5 +30,6 @@ Derselbe Worker ist zusätzlich unter **https://securitydashboard.ph-gnaedinger.
 ## Wichtige Eigenheiten
 - **D1 erlaubt max. 100 Parameter pro Statement.** Für `IN (…)`-Listen `dbQueryIn()` verwenden (chunked, eine Round-Trip).
 - **Kurstabelle** (`security_prices`): Spalten `Price`, `Price_adjusted` (NOT NULL), `Price_date`, `source`. Die Seiten lesen per Alias (`Price_date AS PriceDate`, `source AS Source`) und schreiben mit D1-Namen. Eindeutig ist `(SecurityID, Price_date, source)`.
+- **News** (Tab *News* in `security.html`): kommen aus der D1-Datenbank `news` (Binding `NEWS_DB`), die der separate `news-worker` füllt (RSS, Yahoo Finance, Google News). Zuordnung über `article_securities.security_id` = `SecurityID`. „Direkte Treffer“ blendet `match_type = yahoo_related` aus. Der Gelesen-Status (`articles.read_at`) ist derselbe wie im news-worker-Dashboard.
 - Die Collector-Worker (`collector-worker-*`) und `cleanup-prices-weekly` schreiben direkt in D1 und sind von diesem Repo unabhängig.
 - Preview-URLs sind aus, weil sie keine Access-App haben und der Worker sonst an Access vorbei erreichbar wäre. workers.dev ist an, aber nur mit eigener Access-App. Die API prüft das Access-JWT zusätzlich selbst und antwortet 503, solange `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` fehlen.

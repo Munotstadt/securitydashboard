@@ -30,6 +30,13 @@
       "binding": "ADMIN_DB",
       "database_name": "db_admin",
       "database_id": "78377bf1-f491-4879-bab0-d47a08605f77"
+    },
+    {
+      // News articles collected by news-worker (RSS, Yahoo Finance, Google News), linked to
+      // SecurityIDs in article_securities. Only used by /api/news (security.html, News tab).
+      "binding": "NEWS_DB",
+      "database_name": "news",
+      "database_id": "a1772313-65ee-4848-b435-f724b70acfe0"
     }
   ],
 
