@@ -13,9 +13,9 @@
   body{margin:0;background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;padding:40px 16px 80px;}
   .board{width:100%;max-width:1100px;}
   .section-title{font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700;margin:32px 0 4px;padding-bottom:8px;border-bottom:1px solid var(--line);}
-  .mk-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:32px 0 8px;padding-bottom:8px;border-bottom:1px solid var(--line);}
+  .mk-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:20px 0 6px;padding-bottom:8px;border-bottom:1px solid var(--line);}
   .mk-head .section-title{margin:0;padding:0;border:0;}
-  .mk-head .section-title.mk-title{font-size:20px;}
+  .mk-head .section-title.mk-title{font-size:16px;}
   .mk-spacer{flex:1;}
   .muted{color:var(--muted);font-size:13px;}
   html.theme-erp .mk-head{border-bottom:0;margin:24px 0 8px;padding-bottom:0;}
@@ -34,7 +34,7 @@
   .tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;}
   .tools .lbl{font-size:12px;color:var(--muted);}
   .chips{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px;}
-  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 8px;font-size:12px;cursor:pointer;user-select:none;background:var(--card);color:var(--muted);}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:2px 8px 2px 7px;font-size:11px;cursor:pointer;user-select:none;background:var(--card);color:var(--muted);}
   .chip i{display:inline-block;width:14px;height:0;border-top:2px solid;opacity:.35;}
   .chip.on{color:var(--text);border-color:#c3c9d2;}
   .chip.on i{opacity:1;}
@@ -48,12 +48,12 @@
   .chart-note{font-size:12px;color:var(--muted);margin-top:4px;}
 
   /* ---- signal cards ---- */
-  .sig-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;}
-  .sig{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:8px;padding:10px 12px;}
+  .sig-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;}
+  .sig{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:8px;padding:7px 10px;}
   .sig.good{border-left-color:var(--gain);} .sig.bad{border-left-color:var(--loss);} .sig.neutral{border-left-color:#98a2b3;} .sig.alert{border-left-color:var(--warn);}
-  .sig h4{margin:0 0 4px;font-size:11px;font-family:'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500;}
-  .sig .v{font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:700;line-height:1.3;}
-  .sig .s{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45;}
+  .sig h4{margin:0 0 2px;font-size:10px;font-family:'IBM Plex Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:500;}
+  .sig .v{font-family:'Space Grotesk',sans-serif;font-size:15px;font-weight:700;line-height:1.3;}
+  .sig .s{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.4;}
   .sig{position:relative;cursor:help;}
   .sig h4 .i{float:right;font-size:12px;color:#b0b7c3;letter-spacing:0;}
   .sig:hover h4 .i,.sig.show h4 .i{color:var(--text);}
@@ -63,7 +63,7 @@
   .sig .help .now{margin-top:6px;padding-top:6px;border-top:1px solid #3a3f47;}
   .sig:hover .help,.sig.show .help,.sig:focus .help{display:block;}
   .sig-note{margin-top:6px;font-size:12px;}
-  .sig ul{margin:4px 0 0;padding:0;list-style:none;font-size:12px;line-height:1.6;}
+  .sig ul{margin:3px 0 0;padding:0;list-style:none;font-size:11px;line-height:1.5;}
   .sig li::before{content:'○ ';color:var(--muted);}
   .sig li.ok::before{content:'● ';color:var(--gain);}
   .sig li.no::before{content:'● ';color:var(--loss);}
@@ -79,7 +79,7 @@
   thead th[data-k]{cursor:pointer;}
   thead th[data-k]:hover{color:var(--text);}
   thead th.sorted::after{content:' ▾';} thead th.sorted.asc::after{content:' ▴';}
-  tbody td{padding:9px 8px;border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap;}
+  tbody td{padding:6px 8px;border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap;}
   tbody td.num{text-align:right;}
   tbody tr{cursor:pointer;}
   tbody tr:hover td{background:var(--soft);}
@@ -311,6 +311,7 @@ for (const mode of ['D', 'W']) {
   lineOn[mode] = new Set(Array.isArray(saved) ? saved : LINES[mode].filter(l => l.on).map(l => l.id));
 }
 
+let chartW = 0;
 let master = [], masterById = new Map();
 let curId = null, curCloses = [], curMaster = null;
 let scanRows = [], scanSort = { k: 'score', asc: false };
@@ -413,7 +414,9 @@ function renderChart(){
   const N = idx.length;
 
   const showMacd = opts.macd && m.line.some(v => v != null);
-  const W = 960, L = 8, R = 62, T0 = 12, PH = 210, GAP = 18, MH = showMacd ? 70 : 0, B = 24;
+  // in echter Pixelbreite zeichnen (1:1), damit Schrift und Linien auf breiten Bildschirmen nicht mitwachsen
+  const W = Math.max(320, Math.round(box.clientWidth || 960)), L = 4, R = 52, T0 = 8, PH = 180, GAP = 12, MH = showMacd ? 56 : 0, B = 18;
+  chartW = W;
   const H = T0 + PH + (showMacd ? GAP + MH : 0) + B;
   const x = k => L + (W - L - R) * (N === 1 ? 0.5 : k / (N - 1));
 
@@ -421,7 +424,7 @@ function renderChart(){
   for (const i of idx) { vals.push(px[i]); for (const s of visible) if (s.vals[i] != null) vals.push(s.vals[i]); }
   let lo = Math.min(...vals), hi = Math.max(...vals);
   const pad = (hi - lo) * 0.06 || hi * 0.02 || 1; lo -= pad; hi += pad;
-  const step = niceStep((hi - lo) / 6);
+  const step = niceStep((hi - lo) / 5);
   lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
   const y = v => T0 + PH * (1 - (v - lo) / (hi - lo));
   const axDec = step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3;
@@ -430,7 +433,7 @@ function renderChart(){
   for (let v = lo; v <= hi + step / 2; v += step) {
     const yy = y(v).toFixed(1);
     g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#eef0f3"/>`;
-    g += `<text x="${W - R + 6}" y="${(+yy + 3).toFixed(1)}" font-size="11" fill="#6b7686">${fmtDecimal(v, axDec)}</text>`;
+    g += `<text x="${W - R + 6}" y="${(+yy + 3).toFixed(1)}" font-size="10" fill="#6b7686">${fmtDecimal(v, axDec)}</text>`;
   }
   // x-Achse: Monats- bzw. Jahresmarken
   const spanDays = (bars[idx[N - 1]].dt - bars[idx[0]].dt) / 86400000;
@@ -441,10 +444,10 @@ function renderChart(){
     const d = bars[idx[k]].dt;
     const key = yearly ? d.getFullYear() : d.getFullYear() * 12 + d.getMonth();
     if (key !== lastKey) {
-      if (lastKey !== null && x(k) - lastX > 46) {
+      if (lastKey !== null && x(k) - lastX > 40) {
         const xx = x(k).toFixed(1);
         g += `<line x1="${xx}" x2="${xx}" y1="${T0}" y2="${axisBottom}" stroke="#f4f5f7"/>`;
-        g += `<text x="${xx}" y="${axisBottom + 16}" text-anchor="middle" font-size="11" fill="#6b7686">${yearly ? d.getFullYear() : String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getFullYear()).slice(-2)}</text>`;
+        g += `<text x="${xx}" y="${axisBottom + 13}" text-anchor="middle" font-size="10" fill="#6b7686">${yearly ? d.getFullYear() : String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getFullYear()).slice(-2)}</text>`;
         lastX = x(k);
       }
       lastKey = key;
@@ -461,8 +464,8 @@ function renderChart(){
     return d ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}"${dash ? ` stroke-dasharray="${dash}"` : ''} stroke-linejoin="round"/>` : '';
   };
   let s = g;
-  for (const ser of visible) s += path(ser.vals, ser.color, 1.5);
-  s += path(px, PRICE_COLOR, 1.6);
+  for (const ser of visible) s += path(ser.vals, ser.color, 1.2);
+  s += path(px, PRICE_COLOR, 1.3);
 
   // Golden/Death-Cross-Marker
   const [fId, sId] = CROSS_PAIR[tf];
@@ -470,17 +473,17 @@ function renderChart(){
   const cx = T.crosses(fS.vals, sS.vals).filter(c => c.i >= from);
   if (opts.cross) {
     for (const c of cx) {
-      const xx = x(c.i - from), yy = y(sS.vals[c.i]);
+      const xx = x(c.i - from), yy = y(sS.vals[c.i]);   // Marker kompakt
       const up = c.type === 'golden', col = up ? '#1F8A6E' : '#C0293D';
-      const tri = up ? `M${xx - 6},${yy + 15} L${xx + 6},${yy + 15} L${xx},${yy + 5} Z` : `M${xx - 6},${yy - 15} L${xx + 6},${yy - 15} L${xx},${yy - 5} Z`;
+      const tri = up ? `M${xx - 4.5},${yy + 12} L${xx + 4.5},${yy + 12} L${xx},${yy + 4} Z` : `M${xx - 4.5},${yy - 12} L${xx + 4.5},${yy - 12} L${xx},${yy - 4} Z`;
       s += `<path d="${tri}" fill="${col}"><title>${up ? 'Golden' : 'Death'} Cross ${ddmmyyyy(bars[c.i].dt)}</title></path>`;
-      s += `<circle cx="${xx.toFixed(1)}" cy="${yy.toFixed(1)}" r="3" fill="#fff" stroke="${col}" stroke-width="1.5"/>`;
+      s += `<circle cx="${xx.toFixed(1)}" cy="${yy.toFixed(1)}" r="2.5" fill="#fff" stroke="${col}" stroke-width="1.3"/>`;
     }
   }
   // letzter Kurs als Marke an der Achse
   const lastY = y(px[bars.length - 1]);
-  s += `<rect x="${W - R + 2}" y="${(lastY - 8).toFixed(1)}" width="${R - 4}" height="16" rx="3" fill="${PRICE_COLOR}"/>`;
-  s += `<text x="${W - R + 6}" y="${(lastY + 4).toFixed(1)}" font-size="11" fill="#fff">${fmtDecimal(px[bars.length - 1], axDec + 1)}</text>`;
+  s += `<rect x="${W - R + 2}" y="${(lastY - 7).toFixed(1)}" width="${R - 4}" height="14" rx="3" fill="${PRICE_COLOR}"/>`;
+  s += `<text x="${W - R + 6}" y="${(lastY + 3.5).toFixed(1)}" font-size="10" fill="#fff">${fmtDecimal(px[bars.length - 1], axDec + 1)}</text>`;
 
   // MACD-Panel
   let my = null;
@@ -491,7 +494,7 @@ function renderChart(){
     my = v => top + MH / 2 - (v / ma) * (MH / 2 - 4);
     s += `<rect x="${L}" y="${top}" width="${W - L - R}" height="${MH}" fill="#fafbfc"/>`;
     s += `<line x1="${L}" x2="${W - R}" y1="${my(0).toFixed(1)}" y2="${my(0).toFixed(1)}" stroke="#d0d5dd"/>`;
-    s += `<text x="${L + 4}" y="${top + 12}" font-size="10" fill="#98a2b3">MACD (12, 26, 9)</text>`;
+    s += `<text x="${L + 4}" y="${top + 10}" font-size="9" fill="#98a2b3">MACD (12, 26, 9)</text>`;
     const bw = Math.max(1, (W - L - R) / N * 0.7);
     for (let k = 0; k < N; k++) {
       const v = m.hist[idx[k]]; if (v == null) continue;
@@ -504,7 +507,7 @@ function renderChart(){
   s += `<line id="chCross" x1="0" x2="0" y1="${T0}" y2="${axisBottom}" stroke="#98a2b3" stroke-dasharray="3 3" visibility="hidden"/>`;
   s += `<circle id="chDot" r="3.5" fill="${PRICE_COLOR}" visibility="hidden"/>`;
   s += `<rect class="hit" x="${L}" y="${T0}" width="${W - L - R}" height="${axisBottom - T0}" fill="transparent"/>`;
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Kurschart mit gleitenden Durchschnitten">${s}</svg><div class="tip" id="chTip"></div>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Kurschart mit gleitenden Durchschnitten">${s}</svg><div class="tip" id="chTip"></div>`;
 
   const notes = [];
   const missing = visible.filter(z => z.vals.every(v => v == null));
@@ -647,7 +650,7 @@ function renderSignals(){
   if (w) {
     const names = { 1: 'Basis (Bodenbildung)', 2: 'Aufwärtstrend', 3: 'Top (Verteilung)', 4: 'Abwärtstrend' };
     const sl = fmtSigned(w.slope, 2);
-    out.push(card('weinstein', 'Weinstein-Stage (30 W)', `Stage ${w.stage} <span class="muted" style="font-size:13px;font-weight:500">${names[w.stage]}</span>`,
+    out.push(card('weinstein', 'Weinstein-Stage (30 W)', `Stage ${w.stage} <span class="muted" style="font-size:11px;font-weight:500">${names[w.stage]}</span>`,
       `Wochenkurs ${w.above ? 'über' : 'unter'} der 30-Wochen-Linie (${fmtPx(w.ma30)})<br>Steigung über 4 Wochen: <span class="${sl.dir}">${sl.text}</span>`,
       w.stage === 2 ? 'good' : w.stage === 4 ? 'bad' : 'neutral', '',
       `Stage ${w.stage}: ${({ 1: 'Bodenbildung, abwarten bis der Kurs über eine steigende Linie ausbricht.', 2: 'Aufwärtstrend, die Phase zum Halten und Kaufen.', 3: 'Topbildung, Gewinne sichern und Stopps nachziehen.', 4: 'Abwärtstrend, meiden.' })[w.stage]}`));
@@ -797,6 +800,13 @@ function markScanRow(){ document.querySelectorAll('#scanBody tr[data-id]').forEa
     document.querySelector('.board').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 })();
+
+// Chart bei geänderter Breite neu zeichnen (er wird in echter Pixelbreite gezeichnet)
+let resizeT = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => { const w = Math.round(document.getElementById('chart').clientWidth); if (curCloses.length && Math.abs(w - chartW) > 4) renderChart(); }, 150);
+});
 
 init();
 </script>
