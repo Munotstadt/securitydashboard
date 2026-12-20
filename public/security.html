@@ -284,6 +284,17 @@
   .dash-news-item.read .dash-news-title{font-weight:400;color:var(--muted);}
   .dash-news-meta{font-size:12px;color:var(--muted);margin-top:2px;}
   .dash-range52w{max-width:none;margin-top:14px;}
+  .dash-fold{margin-top:14px;margin-bottom:0;}
+  .dash-fold + .dash-fold{margin-top:12px;}
+  .dash-fold > summary{cursor:pointer;display:flex;align-items:baseline;gap:8px;list-style:none;}
+  .dash-fold > summary::-webkit-details-marker{display:none;}
+  .dash-fold > summary::before{content:'▸';color:var(--muted);font-size:12px;width:12px;}
+  .dash-fold[open] > summary::before{content:'▾';}
+  .dash-fold > summary b{font-size:15px;font-weight:600;}
+  .dash-fold > summary .dash-sub{color:var(--muted);font-size:13px;margin-left:auto;text-align:right;}
+  .dash-fold-body{margin-top:10px;}
+  .dash-fold-body .fundamentals-grid{margin-top:8px;}
+  .dash-fold-body .chart-wrap{margin:10px 0 0;}
 </style>
 <link rel="stylesheet" href="assets/layout.css">
 </head>
@@ -352,6 +363,18 @@
         <span class="return-label">52W Low / High</span>
         <div class="range52w-wrap" id="dashRange52wWrap"></div>
       </div>
+      <details class="dash-card dash-fold" id="dashAnalyst" open>
+        <summary><b>Analyst view</b><span class="dash-sub" id="dashAnalystSum"></span></summary>
+        <div class="dash-fold-body" id="dashAnalystBody"><div class="empty">Lade …</div></div>
+      </details>
+      <details class="dash-card dash-fold" id="dashFund">
+        <summary><b>Fundamentals</b><span class="dash-sub" id="dashFundSum"></span></summary>
+        <div class="dash-fold-body" id="dashFundBody"><div class="empty">Lade …</div></div>
+      </details>
+      <details class="dash-card dash-fold" id="dashTrading" open>
+        <summary><b>Trading data</b><span class="dash-sub" id="dashTradingSum"></span></summary>
+        <div class="dash-fold-body" id="dashTradingBody"><div class="empty">Lade …</div></div>
+      </details>
     </div>
     <div class="dash-col">
       <div class="dash-card">
@@ -2131,6 +2154,7 @@ function latestByParameter(rows){
 }
 
 async function loadInstrumentSpecificData(master, last, decimals, high52wRow, low52wRow){
+  dashFoldLoading();
   document.getElementById('fundSection').classList.add('hidden');
   document.getElementById('sharesSection').classList.add('hidden');
 
@@ -2152,6 +2176,7 @@ async function loadInstrumentSpecificData(master, last, decimals, high52wRow, lo
     document.getElementById('assetAllocationChart').innerHTML = `<div class="chart-empty">Fehler beim Laden von security_data: ${e.message}</div>`;
     setHistoryRows([], master.SecurityName);
     renderMarketCapTile([], isFundInstrument, master);
+    renderDashInfo(master, [], { isFundInstrument, fundamentalsRows: [], fundOverviewRows: [] });
     return;
   }
 
@@ -2215,6 +2240,8 @@ async function loadInstrumentSpecificData(master, last, decimals, high52wRow, lo
     document.getElementById('analystViewTitle').classList.add('hidden');
     document.getElementById('otherFundamentalsTitle').classList.add('hidden');
   }
+
+  renderDashInfo(master, data, { isFundInstrument, fundamentalsRows, fundOverviewRows });
 
   // New Market Cap / Total Assets tile (LC Mrd, header tile row). Searched
   // across ALL security_data rows for this security (not just the
@@ -2397,6 +2424,65 @@ function renderFundSection(assetClassRows, sectorRows, holdingRows){
   const newestDate = [...assetClasses, ...sectors, ...holdings].reduce((max,r) => (r.AsOfDate>max?r.AsOfDate:max), '');
   const src = (assetClasses[0]||sectors[0]||holdings[0]||{}).Source;
   asOfEl.textContent = newestDate ? `Fund data as of ${fmtIsoDateDDMM(newestDate)}${src?` · Source: ${src}`:''}` : '';
+}
+
+// ---- Dashboard: Analyst view / Fundamentals / Trading data (from the same security_data rows as the Fundamentals tab) ----
+function dashFoldSet(id, summary, bodyHtml){
+  document.getElementById(id + 'Sum').textContent = summary || '';
+  document.getElementById(id + 'Body').innerHTML = bodyHtml;
+}
+function dashFoldLoading(){
+  ['dashAnalyst', 'dashFund', 'dashTrading'].forEach(id => dashFoldSet(id, '', '<div class="empty">Lade …</div>'));
+}
+function renderDashInfo(master, data, ctx){
+  const latest = latestByParameter(data);
+  const nm = r => (r.ParameterName || r.FieldName || '').toLowerCase().replace(/[\s_\-]+/g, '');
+  const asOf = rows => {
+    const l = latestByParameter(rows);
+    return l.length ? 'as of ' + fmtIsoDateDDMM(l.reduce((m, r) => r.AsOfDate > m ? r.AsOfDate : m, l[0].AsOfDate)) : '';
+  };
+  const noData = msg => `<div class="empty">${msg}</div>`;
+
+  // Fundamentals: the stat tiles of the Fundamentals tab (shares), else the Fund Overview (ETFs/Funds).
+  if(ctx.fundamentalsRows.length){
+    const grids = ['fundRow1','fundRow2','fundRow3','fundRow4','fundRow5']
+      .map(id => document.getElementById(id).innerHTML.trim()).filter(Boolean)
+      .map(h => `<div class="fundamentals-grid">${h}</div>`).join('');
+    dashFoldSet('dashFund', asOf(ctx.fundamentalsRows), grids || noData('Keine Kennzahlen in D1.'));
+  } else if(ctx.fundOverviewRows.length){
+    dashFoldSet('dashFund', asOf(ctx.fundOverviewRows),
+      `<div class="table-wrap"><table><thead><tr><th>Field</th><th class="num">Value</th><th>Date</th><th>Source</th></tr></thead><tbody>${fundDataGridHtml(ctx.fundOverviewRows, '')}</tbody></table></div>`);
+  } else {
+    dashFoldSet('dashFund', 'no data', noData('No fundamentals in D1.'));
+  }
+
+  // Analyst view: shares only (Analyst No., Recommendation Mean, price-target range chart).
+  const analystGrid = document.getElementById('fundAnalystGrid').innerHTML.trim();
+  const analystSvg = document.getElementById('analystChartWrap').querySelector('svg');
+  if(!ctx.isFundInstrument && ctx.fundamentalsRows.length && (analystGrid || analystSvg)){
+    dashFoldSet('dashAnalyst', asOf(ctx.fundamentalsRows),
+      (analystGrid ? `<div class="fundamentals-grid">${analystGrid}</div>` : '') +
+      (analystSvg ? `<div class="chart-wrap">${document.getElementById('analystChartWrap').innerHTML}</div>` : ''));
+  } else {
+    dashFoldSet('dashAnalyst', '', noData('No analyst data in D1'));
+  }
+
+  // Trading data: Trading currency, spread, TER (security_data / FundOperations) + Agio/Premium.
+  const find = re => latest.find(r => re.test(nm(r)));
+  const ccy = find(/^tradingcurrency$/);
+  const spread = find(/spread/);
+  const ter = find(/^ter(totalexpenseratio)?$|totalexpenseratio|^terin%$/);
+  const agio = find(/agio|premium/);
+  const pct = r => (r.NumericValue !== null && r.NumericValue !== undefined && (r.Unit || '').trim() === '%')
+    ? `${fmtDecimal(r.NumericValue, 2)}%` : fmtFundValue(r);
+  const tiles = [
+    ccy ? fundStat('Trading currency', ccy.FieldValue || fmtFundValue(ccy), ccy) : '',
+    spread ? fundStat('Spread', pct(spread), spread) : '',
+    ter ? fundStat('TER', pct(ter), ter) : '',
+    agio ? fundStat('Agio / Premium', pct(agio), agio) : '',
+  ].join('');
+  const sum = [ccy ? (ccy.FieldValue || fmtFundValue(ccy)) : '', spread ? `Spread ${pct(spread)}` : '', ter ? `TER ${pct(ter)}` : ''].filter(Boolean).join(' · ');
+  dashFoldSet('dashTrading', sum || 'no data', tiles ? `<div class="fundamentals-grid">${tiles}</div>` : noData('No trading data in D1.'));
 }
 
 function findFundamental(rows, ...aliases){
