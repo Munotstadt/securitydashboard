@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Security Tables – Kurse &amp; Distributions</title>
+<style>
+  :root{ --bg:#f6f7f9; --card:#fff; --line:#dde1e6; --text:#1c2430; --muted:#6b7686; --accent:#1f6feb; --soft:#f2f4f7; --loss:#b42318; --ok:#1a7f37; }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,"Segoe UI",sans-serif;}
+  .tbl-page{padding:16px 24px 24px;}
+  /* Embedded in security.html (Tables tab, ?embed=1): the host page provides header, security switcher and navigation. */
+  html.sd-embed .tbl-page{padding:12px 0 0;}
+  html.sd-embed .sec-pick{display:none !important;}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;}
+  .sec-pick{padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  .sec-pick label, .sel-grid label{font-size:12px;color:var(--muted);display:block;margin-bottom:3px;}
+
+  .sel-card{margin-bottom:16px;overflow:hidden;}
+  .sel-head{padding:10px 16px;background:var(--soft);border-bottom:1px solid var(--line);font-size:15px;}
+  .sel-head b{font-weight:600;margin-right:8px;}
+  .sel-head span{color:var(--muted);font-size:13px;}
+  .sel-hint{padding:10px 16px 0;font-size:12.5px;color:var(--muted);}
+  .sel-grid{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;padding:12px 16px 16px;}
+
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;align-items:start;}
+  @media (max-width:1000px){ .cols{grid-template-columns:minmax(0,1fr);} }
+  .panel-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line);}
+  .panel-head h2{margin:0;font-size:16px;font-weight:600;}
+  .panel-head .cnt{color:var(--muted);font-size:13px;}
+  .panel-head .spacer{flex:1;}
+  .panel-actions{display:flex;gap:8px;padding:10px 16px 0;flex-wrap:wrap;}
+
+  input[type=text], input[type=date], select{font:inherit;font-size:13px;height:30px;padding:2px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text);outline:none;}
+  input:focus, select:focus{border-color:var(--accent);}
+  .sel-grid input[type=text]{width:220px;}
+  .sel-grid input[type=date]{width:140px;}
+  .sel-grid select{min-width:90px;}
+  #fType{min-width:200px;}
+  #secSelect{min-width:260px;}
+
+  button{font:inherit;font-size:13px;height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--accent);cursor:pointer;white-space:nowrap;}
+  button:hover{border-color:var(--accent);}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;}
+  button:disabled{opacity:.4;cursor:not-allowed;border-color:var(--line);}
+  button.del{color:var(--muted);padding:0;width:100%;}
+  button.del:hover{color:var(--loss);border-color:var(--loss);}
+  button.save{padding:0;width:100%;}
+
+  .table-wrap{overflow:auto;max-height:720px;margin:10px 0 4px;padding:0 16px 12px;}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;}
+  th{position:sticky;top:0;background:var(--card);text-align:left;font-size:13px;font-weight:500;color:var(--muted);padding:6px 4px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:1;}
+  td{padding:3px 3px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  td input, td select{width:100%;height:26px;font-size:12px;padding:1px 6px;border-radius:4px;background:var(--card);}
+  td input.num{text-align:right;font-variant-numeric:tabular-nums;}
+  td input.src{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  td button{height:26px;font-size:12px;}
+  tr.new-row td{background:rgba(31,111,235,.05);}
+  tr.dirty td input, tr.dirty td select{border-color:#d9a400;}
+  td.empty{color:var(--muted);padding:14px 6px;}
+  .status{font-size:13px;color:var(--muted);margin-top:12px;min-height:18px;}
+  .status.error{color:var(--loss);} .status.ok{color:var(--ok);}
+</style>
+<link rel="stylesheet" href="assets/layout.css">
+</head>
+<body>
+<script src="assets/layout.js"></script>
+<div class="tbl-page">
+
+  <div class="card sec-pick">
+    <div><label for="secSelect">Security</label><select id="secSelect"><option value="">Security wählen…</option></select></div>
+  </div>
+
+  <div class="card sel-card">
+    <div class="sel-head"><b>Selection</b><span>Der Filter gilt für beide Tabellen.</span></div>
+    <div class="sel-hint">Preise: 2 Dezimalstellen (Preis &lt; 5: 4), Distributions: 4. Neuer Preis: Price adj. = Price. Datum: TT.MM.JJJJ, optional mit Uhrzeit HH:MM:SS.</div>
+    <div class="sel-grid">
+      <div><label for="fFrom">From</label><input type="date" id="fFrom"></div>
+      <div><label for="fTo">To</label><input type="date" id="fTo"></div>
+      <div><label for="fSearch">Search</label><input type="text" id="fSearch" placeholder="date, source, amount…" autocomplete="off"></div>
+      <div><label for="fType">Distribution type</label><select id="fType"><option value=""></option></select></div>
+      <div><label for="fRows">Rows</label>
+        <select id="fRows"><option>30</option><option>60</option><option selected>120</option><option>250</option><option>500</option><option>1000</option><option>5000</option></select></div>
+      <div><button type="button" id="fReset">Reset</button></div>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="card" id="pricePanel">
+      <div class="panel-head"><h2>Price</h2><span class="cnt" id="priceCnt"></span></div>
+      <div class="panel-actions">
+        <button type="button" id="btnReduce" disabled>Reduce to last price of the day</button>
+        <button type="button" class="primary" id="btnAddPrice" disabled>+ Add row</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <colgroup><col style="width:150px"><col style="width:92px"><col style="width:92px"><col style="width:auto"><col style="width:54px"><col style="width:34px"></colgroup>
+          <thead><tr><th>Date</th><th>Price</th><th>Price adj.</th><th>Source</th><th></th><th></th></tr></thead>
+          <tbody id="priceBody"><tr><td class="empty" colspan="6">Bitte oben eine Security auswählen.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card" id="distPanel">
+      <div class="panel-head"><h2>Distributions</h2><span class="cnt" id="distCnt"></span><span class="spacer"></span>
+        <button type="button" class="primary" id="btnAddDist" disabled>+ Add row</button></div>
+      <div class="table-wrap">
+        <table>
+          <colgroup><col style="width:104px"><col style="width:104px"><col style="width:84px"><col style="width:64px"><col style="width:128px"><col style="width:auto"><col style="width:54px"><col style="width:34px"></colgroup>
+          <thead><tr><th>Ex date</th><th>Pay date</th><th>Amount</th><th>Cry</th><th>Type</th><th>Source</th><th></th><th></th></tr></thead>
+          <tbody id="distBody"><tr><td class="empty" colspan="8">Bitte oben eine Security auswählen.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="status" id="status"></div>
+</div>
+
+<script src="assets/db-data.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+let secId = '';
+let masterRows = [];
+let TYPE_OPTS = [];                                            // [{ParameterID, ParameterName}] (security_distributions / distribution_type)
+let CURRENCY_OPTS = ['CHF','EUR','USD','GBP','JPY','INR','CNY','SEK','CAD'];
+let priceRows = [];                                            // display order = array order (newest first, unsaved new rows on top)
+let distRows = [];
+let priceLimited = false;
+const DELETE_CHUNK = 80;                                       // D1: max 100 bound parameters per statement
+
+// ---------- formatting ----------
+function setStatus(msg, cls){ const s = $('status'); s.textContent = msg || ''; s.className = 'status ' + (cls || ''); }
+function decimalsOf(v){ const s = String(v); if (/e/i.test(s)) return 0; const i = s.indexOf('.'); return i < 0 ? 0 : s.length - i - 1; }
+// Never shows fewer decimals than `minDec`, but keeps stored precision up to 6 decimals.
+function fmtNum(v, minDec){
+  if (v === null || v === undefined || v === '') return '';
+  const n = Number(v); if (!isFinite(n)) return String(v);
+  return n.toFixed(Math.max(minDec, Math.min(6, decimalsOf(v))));
+}
+function fmtPrice(v){ const n = Number(v); return fmtNum(v, (isFinite(n) && Math.abs(n) < 5) ? 4 : 2); }   // price < 5: 4 decimals
+function fmtAmount(v){ return fmtNum(v, 4); }
+function parseNum(s){ const t = String(s == null ? '' : s).trim().replace(/['’\s]/g, '').replace(',', '.'); if (t === '') return null; const n = Number(t); return isFinite(n) ? n : null; }
+// Price_date: date only when there is no time part, else dd.mm.yyyy hh:mm:ss
+function fmtPriceDate(raw){
+  const d = parseSwissDateTime(raw); if (!d) return raw || '';
+  return (d.getHours() || d.getMinutes() || d.getSeconds()) ? toSwissDateTime(d) : toSwissDate(d);
+}
+function fmtDay(raw){ const d = parseSwissDate(raw); return d ? toSwissDate(d) : (raw || ''); }
+function typeName(id){ const o = TYPE_OPTS.find(t => String(t.ParameterID) === String(id)); return o ? o.ParameterName : ''; }
+function secCurrency(){ const m = masterRows.find(x => String(x.SecurityID) === String(secId)); return m && m.Currency ? m.Currency : 'CHF'; }
+function nextDayIso(iso){ const d = parseSwissDate(iso); d.setDate(d.getDate() + 1); return toIsoDate(d); }
+function notifyParent(){ try { if (window.parent !== window) window.parent.postMessage({ type:'security-data-changed', securityId: secId }, location.origin); } catch (e) { /* ignore */ } }
+
+// ---------- loading ----------
+function filterValues(){
+  return { from: $('fFrom').value, to: $('fTo').value, type: $('fType').value, limit: Number($('fRows').value) || 120 };
+}
+async function loadTables(){
+  priceRows = []; distRows = [];
+  if (!secId) { renderAll(); return; }
+  const f = filterValues();
+  $('priceBody').innerHTML = '<tr><td class="empty" colspan="6">Loading…</td></tr>';
+  $('distBody').innerHTML = '<tr><td class="empty" colspan="8">Loading…</td></tr>';
+  try {
+    let pSql = 'SELECT id, Price, Price_adjusted AS PriceAdj, Price_date AS PriceDate, source AS Source FROM security_prices WHERE SecurityID=?';
+    const pArgs = [secId];
+    if (f.from) { pSql += ' AND Price_date >= ?'; pArgs.push(f.from); }
+    if (f.to)   { pSql += ' AND Price_date < ?';  pArgs.push(nextDayIso(f.to)); }
+    pSql += ' ORDER BY Price_date DESC, id DESC LIMIT ?'; pArgs.push(f.limit);
+
+    let dSql = 'SELECT id, DistributionAmount, Currency, ExDate, PayDate, Source, distribution_type FROM security_distributions WHERE SecurityID=?';
+    const dArgs = [secId];
+    if (f.from) { dSql += ' AND ExDate >= ?'; dArgs.push(f.from); }
+    if (f.to)   { dSql += ' AND ExDate <= ?'; dArgs.push(f.to); }
+    if (f.type === '__none') dSql += ' AND distribution_type IS NULL';
+    else if (f.type) { dSql += ' AND distribution_type = ?'; dArgs.push(f.type); }
+    dSql += ' ORDER BY ExDate DESC, id DESC LIMIT ?'; dArgs.push(f.limit);
+
+    const [pRes, dRes] = await dbBatch([{ sql: pSql, args: pArgs }, { sql: dSql, args: dArgs }]);
+    priceRows = pRes.rows.map(r => ({ id: r.id, Price: r.Price, PriceAdj: r.PriceAdj, _raw: r.PriceDate, DateText: fmtPriceDate(r.PriceDate), Source: r.Source || '', _dirty:false, _new:false }));
+    priceLimited = priceRows.length >= f.limit;
+    distRows = dRes.rows.map(r => ({ id: r.id, Amount: r.DistributionAmount, Currency: r.Currency || '', ExText: fmtDay(r.ExDate), PayText: r.PayDate ? fmtDay(r.PayDate) : '',
+      Type: r.distribution_type == null ? '' : String(r.distribution_type), Source: r.Source || '', _dirty:false, _new:false }));
+  } catch (e) {
+    $('priceBody').innerHTML = `<tr><td class="empty" colspan="6">Error: ${esc(e.message)}</td></tr>`;
+    $('distBody').innerHTML = `<tr><td class="empty" colspan="8">Error: ${esc(e.message)}</td></tr>`;
+    return;
+  }
+  renderAll();
+}
+
+// ---------- rendering ----------
+function matchesSearch(text){ const q = $('fSearch').value.trim().toLowerCase(); return !q || text.toLowerCase().includes(q); }
+function priceRowHtml(r, i){
+  return `<tr data-i="${i}" class="${r._new ? 'new-row' : ''}${r._dirty ? ' dirty' : ''}">
+    <td><input type="text" data-f="DateText" value="${esc(r.DateText)}" placeholder="TT.MM.JJJJ hh:mm:ss"></td>
+    <td><input type="text" inputmode="decimal" class="num" data-f="Price" value="${esc(fmtPrice(r.Price))}"></td>
+    <td><input type="text" inputmode="decimal" class="num" data-f="PriceAdj" value="${esc(fmtPrice(r.PriceAdj))}"></td>
+    <td><input type="text" class="src" data-f="Source" value="${esc(r.Source)}" title="${esc(r.Source)}"></td>
+    <td><button type="button" class="save" data-act="save" ${r._dirty ? '' : 'disabled'}>Save</button></td>
+    <td><button type="button" class="del" data-act="del" title="Zeile löschen">×</button></td>
+  </tr>`;
+}
+function distRowHtml(r, i){
+  const ccys = CURRENCY_OPTS.includes(r.Currency) || !r.Currency ? CURRENCY_OPTS : [...CURRENCY_OPTS, r.Currency];
+  return `<tr data-i="${i}" class="${r._new ? 'new-row' : ''}${r._dirty ? ' dirty' : ''}">
+    <td><input type="text" data-f="ExText" value="${esc(r.ExText)}" placeholder="TT.MM.JJJJ"></td>
+    <td><input type="text" data-f="PayText" value="${esc(r.PayText)}" placeholder="TT.MM.JJJJ"></td>
+    <td><input type="text" inputmode="decimal" class="num" data-f="Amount" value="${esc(fmtAmount(r.Amount))}"></td>
+    <td><select data-f="Currency">${ccys.map(c => `<option value="${esc(c)}" ${c === r.Currency ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></td>
+    <td><select data-f="Type"><option value="" ${r.Type === '' ? 'selected' : ''}></option>${TYPE_OPTS.map(o => `<option value="${o.ParameterID}" ${String(o.ParameterID) === r.Type ? 'selected' : ''}>${esc(o.ParameterName)}</option>`).join('')}</select></td>
+    <td><input type="text" class="src" data-f="Source" value="${esc(r.Source)}" title="${esc(r.Source)}"></td>
+    <td><button type="button" class="save" data-act="save" ${r._dirty ? '' : 'disabled'}>Save</button></td>
+    <td><button type="button" class="del" data-act="del" title="Zeile löschen">×</button></td>
+  </tr>`;
+}
+function renderPrice(){
+  const shown = priceRows.map((r, i) => ({ r, i })).filter(({ r }) => r._new || matchesSearch([r.DateText, fmtPrice(r.Price), fmtPrice(r.PriceAdj), r.Source].join(' ')));
+  $('priceBody').innerHTML = !secId ? '<tr><td class="empty" colspan="6">Bitte oben eine Security auswählen.</td></tr>'
+    : shown.length ? shown.map(({ r, i }) => priceRowHtml(r, i)).join('') : '<tr><td class="empty" colspan="6">No entries.</td></tr>';
+  $('priceCnt').textContent = secId ? `${shown.length} rows${priceLimited ? ' (limited – raise "Rows" or filter)' : ''}` : '';
+}
+function renderDist(){
+  const shown = distRows.map((r, i) => ({ r, i })).filter(({ r }) => r._new || matchesSearch([r.ExText, r.PayText, fmtAmount(r.Amount), r.Currency, typeName(r.Type), r.Source].join(' ')));
+  $('distBody').innerHTML = !secId ? '<tr><td class="empty" colspan="8">Bitte oben eine Security auswählen.</td></tr>'
+    : shown.length ? shown.map(({ r, i }) => distRowHtml(r, i)).join('') : '<tr><td class="empty" colspan="8">No entries.</td></tr>';
+  $('distCnt').textContent = secId ? `${shown.length} rows` : '';
+}
+function renderAll(){
+  renderPrice(); renderDist();
+  ['btnAddPrice', 'btnAddDist', 'btnReduce'].forEach(id => { $(id).disabled = !secId; });
+}
+
+// ---------- row editing (event delegation) ----------
+function onRowInput(kind, e){
+  const el = e.target.closest('[data-f]'); if (!el) return;
+  const tr = el.closest('tr'); const arr = kind === 'price' ? priceRows : distRows; const r = arr[Number(tr.dataset.i)];
+  r[el.dataset.f] = el.value; r._dirty = true;
+  tr.classList.add('dirty'); tr.querySelector('[data-act="save"]').disabled = false;
+  if (el.dataset.f === 'Source') el.title = el.value;
+  if (kind === 'price' && el.dataset.f === 'PriceAdj') r._adjEdited = true;
+}
+function onRowChange(kind, e){
+  const el = e.target.closest('[data-f]'); if (!el) return;
+  const tr = el.closest('tr'); const f = el.dataset.f;
+  if (kind === 'price') {
+    const r = priceRows[Number(tr.dataset.i)];
+    if (f === 'Price' || f === 'PriceAdj') { const n = parseNum(el.value); if (n !== null) { el.value = fmtPrice(n); r[f] = el.value; } }
+    if (f === 'Price' && !r._adjEdited) {
+      // Price changed, Price adj. not edited by hand: keep the row's split ratio; new rows / rows without adjustment follow the price.
+      const np = parseNum(r.Price), oldP = Number(r._oldPrice != null ? r._oldPrice : r._prevPrice), oldA = Number(r._origAdj);
+      let adj = r.Price;
+      if (!r._new && np !== null && oldP && isFinite(oldA) && r._origAdj != null) adj = String(+(np * oldA / oldP).toPrecision(12));
+      r.PriceAdj = adj;
+      const adjEl = tr.querySelector('[data-f="PriceAdj"]'); if (adjEl) adjEl.value = fmtPrice(adj);
+    }
+  } else {
+    const r = distRows[Number(tr.dataset.i)];
+    if (f === 'Amount') { const n = parseNum(el.value); if (n !== null) { el.value = fmtAmount(n); r.Amount = el.value; } }
+  }
+}
+// Remember the stored Price/PriceAdj of a row when its Price field gets focus (basis for the split ratio).
+$('priceBody').addEventListener('focusin', e => {
+  const el = e.target.closest('[data-f="Price"]'); if (!el) return;
+  const r = priceRows[Number(el.closest('tr').dataset.i)];
+  if (r && r._oldPrice === undefined) { r._oldPrice = parseNum(r.Price); r._origAdj = parseNum(r.PriceAdj); }
+});
+$('priceBody').addEventListener('input', e => onRowInput('price', e));
+$('priceBody').addEventListener('change', e => onRowChange('price', e));
+$('distBody').addEventListener('input', e => onRowInput('dist', e));
+$('distBody').addEventListener('change', e => onRowChange('dist', e));
+$('priceBody').addEventListener('click', e => rowAction('price', e));
+$('distBody').addEventListener('click', e => rowAction('dist', e));
+
+async function rowAction(kind, e){
+  const btn = e.target.closest('[data-act]'); if (!btn) return;
+  const i = Number(btn.closest('tr').dataset.i);
+  if (btn.dataset.act === 'save') return kind === 'price' ? savePrice(i) : saveDist(i);
+  return deleteRow(kind, i);
+}
+
+async function savePrice(i){
+  const r = priceRows[i];
+  const price = parseNum(r.Price); if (price === null) return setStatus('Ungültiger Preis.', 'error');
+  const adj = (r.PriceAdj === '' || r.PriceAdj == null) ? price : parseNum(r.PriceAdj);
+  if (adj === null) return setStatus('Ungültiger Wert bei Price adj.', 'error');
+  let iso;
+  if (!r._new && r._raw && r.DateText === fmtPriceDate(r._raw)) iso = r._raw;        // date untouched: keep the stored value as is
+  else { const dt = parseSwissDateTime(r.DateText); if (!dt) return setStatus(`Ungültiges Datum "${r.DateText}" – erwartet TT.MM.JJJJ [hh:mm:ss].`, 'error'); iso = toIsoDateTime(dt); }
+  try {
+    setStatus('Speichere…');
+    if (r._new) {
+      const res = await dbRun('INSERT INTO security_prices (SecurityID, Price, Price_adjusted, Price_date, source) VALUES (?,?,?,?,?)', [secId, price, adj, iso, r.Source || null]);
+      r.id = res.lastInsertRowid; r._new = false;
+    } else {
+      await dbRun("UPDATE security_prices SET Price=?, Price_adjusted=?, Price_date=?, source=?, modified_at=datetime('now') WHERE id=?", [price, adj, iso, r.Source || null, r.id]);
+    }
+    Object.assign(r, { Price: price, PriceAdj: adj, _raw: iso, DateText: fmtPriceDate(iso), _dirty: false, _adjEdited: false, _oldPrice: undefined, _origAdj: undefined });
+    renderPrice(); setStatus('Gespeichert ✓ ' + nowZurichString(), 'ok'); notifyParent();
+  } catch (e) { setStatus('Fehler beim Speichern: ' + e.message, 'error'); }
+}
+async function saveDist(i){
+  const r = distRows[i];
+  const ex = parseSwissDate(r.ExText); if (!ex) return setStatus(`Ungültiges Ex-Date "${r.ExText}" – erwartet TT.MM.JJJJ.`, 'error');
+  let pay = null;
+  if (r.PayText) { const p = parseSwissDate(r.PayText); if (!p) return setStatus(`Ungültiges Pay-Date "${r.PayText}" – erwartet TT.MM.JJJJ.`, 'error'); pay = toIsoDate(p); }
+  const amount = parseNum(r.Amount); if (amount === null) return setStatus('Ungültiger Betrag.', 'error');
+  const type = r.Type === '' ? null : Number(r.Type);
+  try {
+    setStatus('Speichere…');
+    if (r._new) {
+      const res = await dbRun('INSERT INTO security_distributions (SecurityID, DistributionAmount, Currency, ExDate, PayDate, Source, distribution_type, created_at) VALUES (?,?,?,?,?,?,?,?)',
+        [secId, amount, r.Currency, toIsoDate(ex), pay, r.Source || null, type, nowZurichString()]);
+      r.id = res.lastInsertRowid; r._new = false;
+    } else {
+      await dbRun('UPDATE security_distributions SET DistributionAmount=?, Currency=?, ExDate=?, PayDate=?, Source=?, distribution_type=? WHERE id=?',
+        [amount, r.Currency, toIsoDate(ex), pay, r.Source || null, type, r.id]);
+    }
+    Object.assign(r, { Amount: amount, ExText: toSwissDate(ex), PayText: pay ? fmtDay(pay) : '', _dirty: false });
+    renderDist(); setStatus('Gespeichert ✓ ' + nowZurichString(), 'ok'); notifyParent();
+  } catch (e) { setStatus('Fehler beim Speichern: ' + e.message, 'error'); }
+}
+async function deleteRow(kind, i){
+  const arr = kind === 'price' ? priceRows : distRows; const r = arr[i];
+  if (!r._new) {
+    if (!confirm(kind === 'price' ? 'Diesen Kurs löschen?' : 'Diese Distribution löschen?')) return;
+    try {
+      await dbRun(kind === 'price' ? 'DELETE FROM security_prices WHERE id=?' : 'DELETE FROM security_distributions WHERE id=?', [r.id]);
+    } catch (e) { return setStatus('Fehler beim Löschen: ' + e.message, 'error'); }
+    notifyParent();
+    setStatus('Gelöscht ✓ ' + nowZurichString(), 'ok');
+  }
+  arr.splice(i, 1);
+  kind === 'price' ? renderPrice() : renderDist();
+}
+
+// ---------- add rows ----------
+$('btnAddPrice').addEventListener('click', () => {
+  if (!secId) return;
+  priceRows.unshift({ id: null, Price: '', PriceAdj: '', _raw: '', DateText: nowZurichString(), Source: 'manual', _dirty: true, _new: true });
+  renderPrice();
+  const inp = $('priceBody').querySelector('tr.new-row [data-f="Price"]'); if (inp) inp.focus();
+});
+$('btnAddDist').addEventListener('click', () => {
+  if (!secId) return;
+  distRows.unshift({ id: null, Amount: '', Currency: secCurrency(), ExText: nowZurichDateString(), PayText: '', Type: '', Source: 'manual', _dirty: true, _new: true });
+  renderDist();
+  const inp = $('distBody').querySelector('tr.new-row [data-f="Amount"]'); if (inp) inp.focus();
+});
+
+// ---------- reduce to last price of the day ----------
+// Keeps, per calendar day, only the latest row (by Price_date, then id) and deletes the intraday rows before it.
+// Works on the whole security within the From/To filter - not only on the loaded (limited) rows.
+$('btnReduce').addEventListener('click', async () => {
+  if (!secId) return;
+  if (priceRows.some(r => r._dirty)) return setStatus('Bitte zuerst ungespeicherte Kurse speichern oder verwerfen.', 'error');
+  const f = filterValues();
+  try {
+    setStatus('Prüfe Kurse…');
+    let sql = 'SELECT id, Price_date FROM security_prices WHERE SecurityID=?'; const args = [secId];
+    if (f.from) { sql += ' AND Price_date >= ?'; args.push(f.from); }
+    if (f.to)   { sql += ' AND Price_date < ?';  args.push(nextDayIso(f.to)); }
+    sql += ' ORDER BY Price_date ASC, id ASC';
+    const all = await dbQuery(sql, args);
+    const keep = new Map();                                                   // day -> id of the last row
+    all.forEach(r => keep.set(String(r.Price_date).slice(0, 10), r.id));
+    const keepIds = new Set(keep.values());
+    const ids = all.filter(r => !keepIds.has(r.id)).map(r => r.id);
+    if (!ids.length) return setStatus('Nichts zu reduzieren: pro Tag existiert bereits nur ein Kurs.', 'ok');
+    const range = (f.from || f.to) ? ` im Filterzeitraum (${f.from ? fmtDay(f.from) : '…'} – ${f.to ? fmtDay(f.to) : '…'})` : '';
+    if (!confirm(`${ids.length} Kurse löschen${range}?\nBehalten wird je Tag nur der letzte Kurs (${keepIds.size} Tage). Das kann nicht rückgängig gemacht werden.`)) { setStatus(''); return; }
+    setStatus('Lösche…');
+    const stmts = [];
+    for (let k = 0; k < ids.length; k += DELETE_CHUNK) {
+      const chunk = ids.slice(k, k + DELETE_CHUNK);
+      stmts.push({ sql: `DELETE FROM security_prices WHERE id IN (${chunk.map(() => '?').join(',')})`, args: chunk });
+    }
+    for (let k = 0; k < stmts.length; k += 150) await dbBatch(stmts.slice(k, k + 150));   // API: max 200 statements per request
+    await loadTables();
+    setStatus(`${ids.length} Kurse gelöscht ✓ ${nowZurichString()}`, 'ok');
+    notifyParent();
+  } catch (e) { setStatus('Fehler: ' + e.message, 'error'); }
+});
+
+// ---------- selection ----------
+['fFrom', 'fTo', 'fType', 'fRows'].forEach(id => $(id).addEventListener('change', loadTables));
+$('fSearch').addEventListener('input', renderAll);
+$('fReset').addEventListener('click', () => {
+  $('fFrom').value = ''; $('fTo').value = ''; $('fSearch').value = ''; $('fType').value = ''; $('fRows').value = '120';
+  loadTables();
+});
+$('secSelect').addEventListener('change', e => {
+  secId = e.target.value;
+  const url = new URL(location.href); if (secId) url.searchParams.set('id', secId); else url.searchParams.delete('id');
+  history.replaceState(null, '', url);
+  setStatus(''); loadTables();
+});
+
+async function init(){
+  try {
+    const [master, currencyOpts, typeOpts] = await Promise.all([
+      dbQuery('SELECT SecurityID, SecurityName, Currency FROM security_master ORDER BY SecurityName COLLATE NOCASE ASC', [], 3600000),
+      dbCurrencyOptions(),
+      dbParameterOptions('security_distributions', 'distribution_type'),
+    ]);
+    masterRows = master; CURRENCY_OPTS = currencyOpts; TYPE_OPTS = typeOpts;
+    $('secSelect').innerHTML = '<option value="">Security wählen…</option>' + masterRows.map(m => `<option value="${m.SecurityID}">${esc(m.SecurityName)} · ${m.SecurityID}</option>`).join('');
+    $('fType').innerHTML = '<option value=""></option><option value="__none">– ohne Typ –</option>' + TYPE_OPTS.map(o => `<option value="${o.ParameterID}">${esc(o.ParameterName)}</option>`).join('');
+    const urlId = new URLSearchParams(location.search).get('id');
+    if (urlId && masterRows.some(m => String(m.SecurityID) === urlId)) { secId = urlId; $('secSelect').value = urlId; }
+    await loadTables();
+  } catch (e) {
+    $('priceBody').innerHTML = `<tr><td class="empty" colspan="6">Error: ${esc(e.message)}</td></tr>`;
+    $('distBody').innerHTML = `<tr><td class="empty" colspan="8">Error: ${esc(e.message)}</td></tr>`;
+  }
+}
+init();
+</script>
+</body>
+</html>

@@ -308,6 +308,7 @@
     <button type="button" class="subnav-tab" data-tab="allocation">Asset Allocation</button>
     <button type="button" class="subnav-tab" data-tab="news">News<span class="tab-count neutral hidden" id="newsTabCount" title="Direkte Treffer der letzten 7 Tage"></span></button>
     <button type="button" class="subnav-tab" data-tab="tasks">Tasks<span class="tab-count hidden" id="tasksTabCount"></span></button>
+    <button type="button" class="subnav-tab" data-tab="tables">Tables</button>
     <button type="button" class="subnav-tab" data-tab="masterdata">Masterdata</button>
   </div>
 
@@ -548,6 +549,12 @@
        Loaded lazily on first activation and re-pointed on security switch. -->
   <div class="tab-panel" data-tab="securitydata" id="tabPanelSecurityData">
   <iframe id="securityDataFrame" class="secdata-frame" title="Security Data"></iframe>
+  </div>
+
+  <!-- Tables: security_tables.html embedded (Price + Distributions side by side, editable).
+       Loaded lazily on first activation and re-pointed on security switch. -->
+  <div class="tab-panel" data-tab="tables" id="tabPanelTables">
+  <iframe id="securityTablesFrame" class="secdata-frame" title="Tables"></iframe>
   </div>
 
   <div class="tab-panel" data-tab="news" id="tabPanelNews">
@@ -1442,6 +1449,7 @@ async function loadSecurity(secId){
   document.getElementById('linkFundPortfolioEdit').href = `security_data.html?id=${secId}`;
   document.getElementById('linkManualAA').href = `aa.html?securityId=${secId}`;
   syncSecurityDataFrame(secId);
+  syncSecurityTablesFrame(secId);
   loadManualAllocation(secId).catch(e => console.error('Manual allocation load error:', e));
 
   const badge = document.getElementById('statusBadge');
@@ -1889,7 +1897,37 @@ document.getElementById('securityDataFrame').addEventListener('load', () => {
   }
 });
 
-// security_data changed inside the embedded tab -> refresh this page's data (Fundamentals, Market Cap tile).
+// ---- Tables tab: security_tables.html (same embedding pattern as Security Data) ----
+let securityTablesFrameObserver = null;
+function syncSecurityTablesFrame(secId){
+  const frame = document.getElementById('securityTablesFrame');
+  const panel = document.getElementById('tabPanelTables');
+  if(!frame || !secId) return;
+  const target = `security_tables.html?id=${encodeURIComponent(secId)}&embed=1`;
+  if(!panel.classList.contains('active')){
+    // Not visible: drop a stale document so the tab never shows another security's data.
+    if(frame.dataset.src && frame.dataset.src !== target){ frame.removeAttribute('src'); delete frame.dataset.src; }
+    return;
+  }
+  if(frame.dataset.src === target) return;
+  frame.dataset.src = target;
+  frame.src = target;
+}
+document.getElementById('securityTablesFrame').addEventListener('load', () => {
+  const frame = document.getElementById('securityTablesFrame');
+  if(securityTablesFrameObserver){ securityTablesFrameObserver.disconnect(); securityTablesFrameObserver = null; }
+  let doc;
+  try { doc = frame.contentDocument; } catch(e) { return; }
+  if(!doc || !doc.body) return;
+  const fit = () => { frame.style.height = Math.max(400, doc.documentElement.scrollHeight) + 'px'; };
+  fit();
+  if(typeof ResizeObserver === 'function'){
+    securityTablesFrameObserver = new ResizeObserver(fit);
+    securityTablesFrameObserver.observe(doc.body);
+  }
+});
+
+// security_data / security_tables changed inside an embedded tab -> refresh this page's data (Fundamentals, Market Cap tile).
 window.addEventListener('message', (e) => {
   if(e.origin !== location.origin || !e.data || e.data.type !== 'security-data-changed') return;
   if(String(e.data.securityId) !== String(curSecId)) return;
@@ -3074,7 +3112,7 @@ document.getElementById('newsMarkAllRead').addEventListener('click', () => {
   setNewsRead(ids, true).catch(err => alert('Fehler: ' + err.message));
 });
 
-// ============ Subnav tabs (Price / Returns / Distributions / Risk / Security Data / Fundamentals / Asset Allocation / News / Tasks / Masterdata) ============
+// ============ Subnav tabs (Price / Returns / Distributions / Risk / Security Data / Fundamentals / Asset Allocation / News / Tasks / Tables / Masterdata) ============
 function activateTab(tabName){
   if(!document.querySelector(`.subnav-tab[data-tab="${tabName}"]`)) tabName = 'price';
   document.querySelectorAll('.subnav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
@@ -3083,6 +3121,7 @@ function activateTab(tabName){
   const panel = document.querySelector(`.tab-panel[data-tab="${tabName}"]`);
   if(panel) redrawVisibleCharts(panel);
   if(tabName === 'securitydata') syncSecurityDataFrame(curSecId);
+  if(tabName === 'tables') syncSecurityTablesFrame(curSecId);
   // Keep the active tab in the URL so reloads / shared links open the same tab.
   const url = new URL(location.href);
   if(tabName === 'price') url.searchParams.delete('tab'); else url.searchParams.set('tab', tabName);
