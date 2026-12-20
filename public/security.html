@@ -299,9 +299,7 @@
   </div>
 
   <div class="subnav-tabs" id="subnavTabs">
-    <button type="button" class="subnav-tab active" data-tab="price">Price</button>
-    <button type="button" class="subnav-tab" data-tab="returns">Returns</button>
-    <button type="button" class="subnav-tab" data-tab="dividends">Distributions</button>
+    <button type="button" class="subnav-tab active" data-tab="price">Price &amp; Return</button>
     <button type="button" class="subnav-tab" data-tab="risk">Risk</button>
     <button type="button" class="subnav-tab" data-tab="securitydata">Security Data</button>
     <button type="button" class="subnav-tab" data-tab="fundamentals">Fundamentals</button>
@@ -338,7 +336,7 @@
         <button type="button" class="toggle-btn" data-overlay="ma60" title="Gleitender Durchschnitt der letzten 60 Schlusskurse"><span class="ov-swatch" style="background:#D98E04"></span>MA 60</button>
         <button type="button" class="toggle-btn" data-overlay="ma90" title="Gleitender Durchschnitt der letzten 90 Schlusskurse"><span class="ov-swatch" style="background:#7A5FC0"></span>MA 90</button>
         <button type="button" class="toggle-btn" data-overlay="hilo" title="Höchst- und Tiefstkurs im angezeigten Zeitraum"><span class="ov-swatch ov-dash"></span>High / Low</button>
-        <button type="button" class="toggle-btn" data-overlay="tr" data-needs-dist="1" title="Total Return: Kurs inkl. reinvestierter Ausschüttungen (Dividends + Capital), am Periodenbeginn auf den Kurs gelegt"><span class="ov-swatch" style="background:#B5793A"></span>Total Return</button>
+        <button type="button" class="toggle-btn" data-overlay="tr" data-needs-dist="1" title="TR = Total Return: Kurs inkl. reinvestierter Ausschüttungen (Dividends + Capital), am Periodenbeginn auf den Kurs gelegt"><span class="ov-swatch" style="background:#B5793A"></span>TR</button>
         <button type="button" class="toggle-btn" data-overlay="div" data-needs-dist="1" title="Ex-Dates der Ausschüttungen auf der Zeitachse"><span class="ov-tri">▲</span>Dividends</button>
         <button type="button" class="toggle-btn" data-overlay="dd" title="Drawdown: Abstand zum bisherigen Höchstkurs (unter dem Chart)"><span class="ov-swatch" style="background:#C0293D"></span>Drawdown</button>
         <button type="button" class="toggle-btn" data-overlay="log" title="Logarithmische Y-Achse: gleiche prozentuale Bewegung = gleiche Höhe">Log</button>
@@ -353,37 +351,23 @@
     <div class="price-layout-returns">
       <div class="section-title-row"><span class="section-title-text">Returns</span></div>
       <div class="table-wrap">
-      <table id="perfTablePrice" class="returns-table">
+      <table id="perfTable" class="returns-table">
         <thead><tr>
-          <th>Period</th><th class="num" id="thPriceLcPrice">Price LC</th><th class="num" id="thTotalLcPrice">Total LC</th>
-          <th class="num">Cry</th><th class="num">Price CHF</th><th class="num">Total CHF</th>
+          <th>Period</th><th class="num" id="thPriceLc" title="Price Return (lokale Währung)">PR LC</th><th class="num" id="thTotalLc" title="Total Return (lokale Währung)">TR LC</th>
+          <th class="num">Cry</th><th class="num" title="Price Return in CHF">PR CHF</th><th class="num" title="Total Return in CHF">TR CHF</th>
         </tr></thead>
-        <tbody id="perfBodyPrice"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
+        <tbody id="perfBody"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
       </table>
       </div>
     </div>
   </div>
 
-  </div>
-
-  <div class="tab-panel" data-tab="returns" id="tabPanelReturns">
-  <div class="section-title">Returns</div>
-  <div class="table-wrap">
-  <table id="perfTable" class="returns-table">
-    <thead><tr>
-      <th>Period</th><th class="num" id="thPriceLc">Price Return LC</th><th class="num" id="thTotalLc">Total Return LC</th>
-      <th class="num">Cry</th><th class="num">Price Return CHF</th><th class="num">Total Return CHF</th>
-    </tr></thead>
-    <tbody id="perfBody"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
-  </table>
-  </div>
-
-  <div class="detail-meta" style="margin-top:18px;">Annual Returns</div>
+  <div class="detail-meta" style="margin-top:18px;" title="PR = Price Return, TR = Total Return">Annual Returns (PR / TR)</div>
   <div class="table-wrap">
   <table id="annualTable" class="returns-table">
     <thead><tr>
-      <th>Year</th><th class="num">Price Return LC</th><th class="num">Total Return LC</th>
-      <th class="num">Cry</th><th class="num">Price Return CHF</th><th class="num">Total Return CHF</th>
+      <th>Year</th><th class="num">PR LC</th><th class="num">TR LC</th>
+      <th class="num">Cry</th><th class="num">PR CHF</th><th class="num">TR CHF</th>
     </tr></thead>
     <tbody id="annualBody"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody>
   </table>
@@ -393,9 +377,26 @@
   <div class="detail-meta" id="yieldNote" style="margin-top:8px;"></div>
   <div class="detail-meta" id="pointCountNote" style="margin-top:2px;"></div>
 
-  <div class="detail-meta" style="margin-top:18px;">Monthly Price Returns</div>
+  <div class="detail-meta" style="margin-top:18px;">Monthly PR (Price Return)</div>
   <div class="table-wrap"><div id="heatmapWrap"></div></div>
   <div id="monthlyToggleWrap" style="margin-top:6px;"></div>
+
+  <div id="dividendSection">
+    <div class="fundamentals-grid" id="dividendYieldStats"></div>
+    <div class="section-title-row" style="margin-top:20px;"><span class="section-title-text">Distributions</span></div>
+    <div class="chart-wrap" id="distChartWrap"><div class="chart-empty">Loading chart…</div></div>
+    <div class="chart-controls-row">
+      <div class="toggle-row" id="distRangeRow">
+        <button type="button" class="toggle-btn" data-range="12M">12 Months</button>
+        <button type="button" class="toggle-btn active" data-range="24M">24 Months</button>
+        <button type="button" class="toggle-btn" data-range="ALL">All</button>
+      </div>
+      <div class="chart-actions-inline">
+        <a class="chart-icon-btn" id="linkDividendHistory" href="distribution_editor.html" title="View Distributions">👁</a>
+        <a class="chart-icon-btn" id="linkDividendAdd" href="distribution_editor.html" title="Add Distribution">+</a>
+      </div>
+    </div>
+  </div>
   </div>
 
   <div class="tab-panel" data-tab="risk" id="tabPanelRisk">
@@ -413,25 +414,6 @@
     <div class="risk-flex-col">
       <div class="detail-meta" style="margin-bottom:6px;">Rolling 1-Year Volatility (annualized)</div>
       <div class="chart-wrap" id="volChartWrap"><div class="chart-empty">Loading chart…</div></div>
-    </div>
-  </div>
-  </div>
-
-  <div class="tab-panel" data-tab="dividends" id="tabPanelDividends">
-  <div id="dividendSection">
-    <div class="fundamentals-grid" id="dividendYieldStats"></div>
-    <div class="section-title-row" style="margin-top:20px;"><span class="section-title-text">Distributions</span></div>
-    <div class="chart-wrap" id="distChartWrap"><div class="chart-empty">Loading chart…</div></div>
-    <div class="chart-controls-row">
-      <div class="toggle-row" id="distRangeRow">
-        <button type="button" class="toggle-btn" data-range="12M">12 Months</button>
-        <button type="button" class="toggle-btn active" data-range="24M">24 Months</button>
-        <button type="button" class="toggle-btn" data-range="ALL">All</button>
-      </div>
-      <div class="chart-actions-inline">
-        <a class="chart-icon-btn" id="linkDividendHistory" href="distribution_editor.html" title="View Distributions">👁</a>
-        <a class="chart-icon-btn" id="linkDividendAdd" href="distribution_editor.html" title="Add Distribution">+</a>
-      </div>
     </div>
   </div>
   </div>
@@ -1274,7 +1256,7 @@ function drawDistributionChart(container, tooltip, displayDist, allDist, currenc
   }).join('');
 
   container.innerHTML = `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="Distribution chart">${grid}${bars}${rollLine}${rightLabels}${xLabels}</svg>
-    <div class="chart-legend">Balken: Distribution pro Ex-Date (linke Achse)${hasCapitalBars ? ' · Blau: Capital' : ''}${hasTaxBars ? ' · Grau: Swiss Tax Income (nicht in Total Return/Yield)' : ''} · Gestrichelt: rollierende 12-Monats-Summe Dividends + Capital (rechte Achse)</div>`;
+    <div class="chart-legend">Balken: Distribution pro Ex-Date (linke Achse)${hasCapitalBars ? ' · Blau: Capital' : ''}${hasTaxBars ? ' · Grau: Swiss Tax Income (nicht in TR/Yield)' : ''} · Gestrichelt: rollierende 12-Monats-Summe Dividends + Capital (rechte Achse)</div>`;
   container.appendChild(tooltip);
   const svgEl = container.querySelector('svg');
   svgEl.querySelectorAll('.bar-pt').forEach(bar => {
@@ -1491,7 +1473,6 @@ async function loadSecurity(secId){
     document.getElementById('priceChartWrap').innerHTML = '<div class="chart-empty">Keine Kursdaten für diese Security.</div>';
     document.getElementById('distChartWrap').innerHTML = '<div class="chart-empty">Keine Distributions-Daten.</div>';
     document.getElementById('perfBody').innerHTML = '<tr><td colspan="6" class="empty">Keine Daten.</td></tr>';
-    document.getElementById('perfBodyPrice').innerHTML = '<tr><td colspan="6" class="empty">Keine Daten.</td></tr>';
     document.getElementById('returnsBoxes').innerHTML = '';
     document.getElementById('secondaryTiles').innerHTML = '';
     renderRange52w(null, null, null, 2);
@@ -1612,10 +1593,8 @@ async function loadSecurity(secId){
   loadSecurityTasks(secId).catch(e => console.error('Tasks load error:', e));
   loadSecurityNews(secId, false).catch(e => console.error('News load error:', e));
 
-  document.getElementById('thPriceLc').textContent = `Price Return ${master.Currency||''}`;
-  document.getElementById('thTotalLc').textContent = `Total Return ${master.Currency||''}`;
-  document.getElementById('thPriceLcPrice').textContent = `Price ${master.Currency||''}`;
-  document.getElementById('thTotalLcPrice').textContent = `Total ${master.Currency||''}`;
+  document.getElementById('thPriceLc').textContent = `PR ${master.Currency||''}`;
+  document.getElementById('thTotalLc').textContent = `TR ${master.Currency||''}`;
 
   // FX securities ("XXX/CHF") price history, daily-collapsed, ascending.
   // Batched into a single query instead of one per currency (this runs on every security switch).
@@ -1708,10 +1687,7 @@ async function loadSecurity(secId){
     return `<tr><td>${p.label}</td><td class="chg ${a.dir}">${a.text}</td><td class="chg ${b.dir}">${b.text}</td>
       <td class="chg ${cr.dir}">${cr.text}${mark}</td><td class="chg ${c.dir}">${c.text}${mark}</td><td class="chg ${e.dir}">${e.text}${mark}</td></tr>`;
   }).join('');
-  // Same period-returns table is shown on both the Price tab (perfBodyPrice)
-  // and the Returns tab (perfBody) - rendered once, written to both targets.
   document.getElementById('perfBody').innerHTML = perfBodyHtml;
-  document.getElementById('perfBodyPrice').innerHTML = perfBodyHtml;
   document.getElementById('yieldNote').textContent = yieldPct!==null
     ? `Dividend Yield (letzte 12 Monate vs. Kurs ${master.Currency||''}): ${yieldPct.toFixed(2)}%${anyApprox ? ' · * FX-Kurs genähert (kein Kurs so weit zurück verfügbar)' : ''}`
     : 'Keine Dividendendaten verfügbar.' + (anyApprox ? ' · * FX-Kurs genähert' : '');
@@ -1769,7 +1745,7 @@ async function loadSecurity(secId){
         const k = daily[i0].Price / trIndex[i0];
         const trPts = [];
         for(let i=i0;i<daily.length && daily[i].dt <= to;i++) trPts.push({ dt: daily[i].dt, Price: trIndex[i]*k });
-        overlays.push({ label:'Total Return', color: TR_COLOR, points: scale(trPts) });
+        overlays.push({ label:'TR', color: TR_COLOR, points: scale(trPts) });
       }
     }
     const markers = (hasDist && priceOverlays.has('div'))
@@ -3114,6 +3090,7 @@ document.getElementById('newsMarkAllRead').addEventListener('click', () => {
 
 // ============ Subnav tabs (Price / Returns / Distributions / Risk / Security Data / Fundamentals / Asset Allocation / News / Tasks / Tables / Masterdata) ============
 function activateTab(tabName){
+  if(tabName === 'returns' || tabName === 'dividends') tabName = 'price';   // merged into "Price & Return"
   if(!document.querySelector(`.subnav-tab[data-tab="${tabName}"]`)) tabName = 'price';
   document.querySelectorAll('.subnav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.dataset.tab === tabName));
