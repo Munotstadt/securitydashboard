@@ -284,6 +284,23 @@
   .dash-news-item.read .dash-news-title{font-weight:400;color:var(--muted);}
   .dash-news-meta{font-size:12px;color:var(--muted);margin-top:2px;}
   .dash-range52w{max-width:none;margin-top:14px;}
+  .dash-range-labels{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:13px;}
+  .dash-range-labels .k{color:var(--muted);}
+  .dash-range-labels b{font-size:16px;margin-left:2px;}
+  .dash-range-labels .sub{color:var(--muted);font-size:12px;}
+  .dash-range-labels .r{text-align:right;}
+  .dash-range-labels .up{color:var(--gain);} .dash-range-labels .down{color:var(--loss);}
+  a.hist-link, a.dash-link{color:inherit;text-decoration:none;border-bottom:1px dotted var(--muted);cursor:pointer;}
+  a.hist-link:hover, a.dash-link:hover{color:var(--accent);border-bottom-color:var(--accent);}
+  .dash-settings{position:relative;}
+  .dash-settings > summary{list-style:none;cursor:pointer;font-size:13px;color:var(--accent);padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);}
+  .dash-settings > summary::-webkit-details-marker{display:none;}
+  .dash-settings[open] > summary{border-color:var(--accent);}
+  .dash-settings-panel{position:absolute;right:0;top:34px;z-index:30;min-width:230px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.14);padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:13px;}
+  .dash-settings-panel label{display:flex;align-items:center;gap:8px;}
+  .dash-settings-panel select{flex:1;font-size:13px;padding:3px 6px;border:1px solid var(--line);border-radius:4px;background:var(--panel);color:var(--text);}
+  .dash-settings-panel .grp{display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
+  .dash-settings-panel .ov-swatch{display:inline-block;width:10px;height:3px;border-radius:2px;}
   .dash-fold{margin-top:14px;margin-bottom:0;}
   .dash-fold + .dash-fold{margin-top:12px;}
   .dash-fold > summary{cursor:pointer;display:flex;align-items:baseline;gap:8px;list-style:none;}
@@ -344,7 +361,23 @@
   <div class="tab-panel active" data-tab="dashboard" id="tabPanelDashboard">
   <div class="dash-grid">
     <div class="dash-col">
-      <div class="section-title-row"><span class="section-title-text">Price Chart</span></div>
+      <div class="section-title-row"><span class="section-title-text">Price Chart</span>
+        <details class="dash-settings" id="dashSettings">
+          <summary title="Chart-Einstellungen">⚙ Settings</summary>
+          <div class="dash-settings-panel">
+            <label>Serie
+              <select id="dashSeries">
+                <option value="price">Price</option>
+                <option value="adj">Adj. Price</option>
+                <option value="index">Index (Preis = 100)</option>
+                <option value="tr">Index (Total Return = 100)</option>
+              </select></label>
+            <label><input type="checkbox" id="dashLog"> Log-Skala</label>
+            <label><input type="checkbox" id="dashDiv"> Dividenden (Ex-Date) einzeichnen</label>
+            <div class="grp" id="dashMaGroup"></div>
+          </div>
+        </details>
+      </div>
       <div class="chart-wrap" id="dashChartWrap"><div class="chart-empty">Loading chart…</div></div>
       <div class="chart-controls-row">
         <div class="toggle-row" id="dashRangeRow">
@@ -358,9 +391,8 @@
           <button type="button" class="toggle-btn" data-range="ALL">Max</button>
         </div>
       </div>
-      <div class="toggle-row overlay-row" id="dashMaRow"></div>
       <div class="return-box range52w-box dash-range52w hidden" id="dashRange52wBox">
-        <span class="return-label">52W Low / High</span>
+        <span class="return-label">12-Month Range</span>
         <div class="range52w-wrap" id="dashRange52wWrap"></div>
       </div>
       <details class="dash-card dash-fold" id="dashAnalyst" open>
@@ -746,6 +778,8 @@ function fmtIsoDateDDMM(isoDate){
   return `${m[3]}.${m[2]}.${m[1]}`;
 }
 function fmtDateTimeDDMM(date){ const p = zurichParts(date); return `${p.day}.${p.month}.${p.year} ${p.hour}:${p.minute}`; }
+// Header tiles: one decimal place (tables keep fmtPct with two).
+function fmtPct1(v){ if(v===null||v===undefined||isNaN(v)) return {text:'—',dir:'flat'}; const r=Math.round(v*10)/10; const dir=r>0?'up':(r<0?'down':'flat'); return {text:`${r>0?'+':''}${r.toFixed(1)}%`, dir}; }
 function fmtPct(v){ if(v===null||v===undefined||isNaN(v)) return {text:'—',dir:'flat'}; const r=Math.round(v*100)/100; const dir=r>0?'up':(r<0?'down':'flat'); return {text:`${r>0?'+':''}${r.toFixed(2)}%`, dir}; }
 function pctChange(now, ref){ return (ref===0||ref==null||now==null) ? null : ((now-ref)/ref)*100; }
 function endOfDay(d){ const r = new Date(d); r.setHours(23,59,59,999); return r; }
@@ -837,8 +871,8 @@ async function queryTieredPrices(secId){
   // not jump at a stock split; the latest row is never adjusted, so the current price is the raw one.
   const dailyCutoff = toIsoDate(daysAgo(new Date(), Math.round(PRICE_TIER_DAILY_YEARS*365.25) + 30));
   const rows = await dbQuery(
-    `SELECT id, SecurityID, Price, PriceDate, Source, total FROM (
-       SELECT id, SecurityID, COALESCE(Price_adjusted, Price) AS Price, Price_date AS PriceDate, source AS Source,
+    `SELECT id, SecurityID, Price, PriceRaw, PriceDate, Source, total FROM (
+       SELECT id, SecurityID, COALESCE(Price_adjusted, Price) AS Price, Price AS PriceRaw, Price_date AS PriceDate, source AS Source,
               COUNT(*) OVER () AS total,
               ROW_NUMBER() OVER (ORDER BY Price_date ASC, id ASC) AS rn_first,
               ROW_NUMBER() OVER (PARTITION BY substr(Price_date, 1, 7) ORDER BY Price_date DESC, id DESC) AS rn_month
@@ -1378,9 +1412,9 @@ function filterDistByRange(dist, range){
 // unaffected since it's a ratio between values sharing the same factor.
 function renderRange52w(highRow, lowRow, last, decimals, factor = 1){
   // Header tile + the copy on the Dashboard tab.
-  [['range52wBox','range52wWrap'],['dashRange52wBox','dashRange52wWrap']].forEach(([boxId, wrapId]) => renderRange52wInto(boxId, wrapId, highRow, lowRow, last, decimals, factor));
+  [['range52wBox','range52wWrap',false],['dashRange52wBox','dashRange52wWrap',true]].forEach(([boxId, wrapId, detailed]) => renderRange52wInto(boxId, wrapId, highRow, lowRow, last, decimals, factor, detailed));
 }
-function renderRange52wInto(boxId, wrapId, highRow, lowRow, last, decimals, factor){
+function renderRange52wInto(boxId, wrapId, highRow, lowRow, last, decimals, factor, detailed){
   const box = document.getElementById(boxId);
   const el = document.getElementById(wrapId);
   if(!highRow || !lowRow || !last){ el.innerHTML = ''; box.classList.add('hidden'); return; }
@@ -1388,9 +1422,21 @@ function renderRange52wInto(boxId, wrapId, highRow, lowRow, last, decimals, fact
   let pct = highVal > lowVal ? ((last.Price-lowVal)/(highVal-lowVal))*100 : 50;
   pct = Math.max(0, Math.min(100, pct));
   box.title = `52W Tief ${fmtDecimal(lowVal*factor,decimals)} am ${fmtDateDDMM(lowRow.dt)} · 52W Hoch ${fmtDecimal(highVal*factor,decimals)} am ${fmtDateDDMM(highRow.dt)} · aktuell ${fmtDecimal(last.Price*factor,decimals)}`;
+  if(detailed){
+    // Dashboard: Low/High with date and distance of the current price (+% above the low, -% below the high).
+    const ddmmyy = d => fmtDateDDMM(d).replace(/\.(\d{2})(\d{2})$/, '.$2');
+    const toLow = fmtPct1((last.Price / lowVal - 1) * 100), toHigh = fmtPct1((last.Price / highVal - 1) * 100);
+    el.innerHTML = `
+      <div class="range52w-bar"><div class="range52w-marker" style="left:${pct.toFixed(1)}%">▼</div></div>
+      <div class="dash-range-labels">
+        <div><span class="k">Low</span> <b>${fmtDecimal(lowVal*factor,decimals)}</b><div class="sub">${ddmmyy(lowRow.dt)} · <span class="${toLow.dir}">${toLow.text}</span></div></div>
+        <div class="r"><span class="k">High</span> <b>${fmtDecimal(highVal*factor,decimals)}</b><div class="sub">${ddmmyy(highRow.dt)} · <span class="${toHigh.dir}">${toHigh.text}</span></div></div>
+      </div>`;
+  } else {
   el.innerHTML = `
     <div class="range52w-bar"><div class="range52w-marker" style="left:${pct.toFixed(1)}%">▼</div></div>
     <div class="range52w-labels"><span>${fmtDecimal(lowVal*factor,decimals)}</span><span>${fmtDecimal(highVal*factor,decimals)}</span></div>`;
+  }
   box.classList.remove('hidden');
 }
 
@@ -1660,7 +1706,7 @@ async function loadSecurity(secId){
     {label:'MTD', ref:refMtd}, {label:'90D', ref:refNinety}, {label:'YTD', ref:refYtd}, {label:'360D', ref:ref360},
   ];
   let returnsHtml = returns.map(r => {
-    const f = fmtPct(pctChange(last.Price, r.ref ? r.ref.Price : null));
+    const f = fmtPct1(pctChange(last.Price, r.ref ? r.ref.Price : null));
     return `<div class="return-box"><span class="return-label">${r.label}</span><span class="return-value ${f.dir}">${f.text}</span></div>`;
   }).join('');
   document.getElementById('returnsBoxes').innerHTML = returnsHtml;
@@ -1673,7 +1719,7 @@ async function loadSecurity(secId){
   const threeYearsAgo = daysAgo(now, 365*3);
   const hasRecentDist = distRows.some(d => d.exDate > threeYearsAgo && d.exDate <= now);
   const yieldTileHtml = hasRecentDist
-    ? `<div class="return-box"><span class="return-label">Yield</span><span class="return-value neutral-black">${yieldPct?yieldPct.toFixed(2)+'%':'-'}</span></div>`
+    ? `<div class="return-box"><span class="return-label">Yield</span><span class="return-value neutral-black">${yieldPct?yieldPct.toFixed(1)+'%':'-'}</span></div>`
     : '';
   document.getElementById('secondaryTiles').innerHTML = `
     ${yieldTileHtml}
@@ -1911,7 +1957,7 @@ async function loadSecurity(secId){
   }
   renderPriceChart();
   renderDistChart();
-  dashCtx = { daily, withDt, scale, decimals, maSeries, unit: detailFx.suffix ? detailFx.suffix : master.Currency };
+  dashCtx = { daily, withDt, scale, decimals, trIndex, distRowsAll, unit: detailFx.suffix ? detailFx.suffix : master.Currency };
   renderDashChart();
   if(benchmarkId) ensureBenchmark(benchmarkId);
 
@@ -2111,6 +2157,11 @@ function setHistoryRows(rows, securityName){
   sdHistCounts = DataHistory.countsByKey(sdAllRows);
   sdSecurityName = securityName || '';
 }
+// Hyperlink variant of histButton: the text itself opens the value history (same delegated click handler).
+function histLink(row, text){
+  const key = DataHistory.keyOf(row);
+  return `<a href="#" class="hist-link" data-hist-key="${escapeOptText(key)}" title="Verlauf anzeigen">${text}</a>`;
+}
 function histButton(row){
   if(!row) return '';
   const key = DataHistory.keyOf(row);
@@ -2283,8 +2334,8 @@ function renderMarketCapTile(dataRows, isFundInstrument, master){
     return;
   }
   const bn = toBillions(field.NumericValue, field.Unit);
-  valueEl.textContent = bn !== null ? `${fmtDecimal(bn,2)} Mrd ${master.Currency||''}`.trim() : '-';
-  labelEl.insertAdjacentHTML('beforeend', histButton(field));
+  valueEl.textContent = bn !== null ? `${fmtDecimal(bn,1)} Mrd ${master.Currency||''}`.trim() : '-';
+  labelEl.innerHTML = histLink(field, labelEl.textContent);
   valueEl.className = 'return-value neutral-black';
 }
 
@@ -2427,9 +2478,25 @@ function renderFundSection(assetClassRows, sectorRows, holdingRows){
 }
 
 // ---- Dashboard: Analyst view / Fundamentals / Trading data (from the same security_data rows as the Fundamentals tab) ----
+// Dashboard tiles/rows: replace the small chart button by a hyperlink on the label (value cell in tables)
+// that opens the same value history.
+function dashLinkify(root){
+  root.querySelectorAll('.fund-stat').forEach(st => {
+    const btn = st.querySelector('[data-hist-key]'), lab = st.querySelector('.fund-stat-label');
+    if(!btn || !lab) return;
+    const key = btn.dataset.histKey; btn.remove();
+    lab.innerHTML = `<a href="#" class="hist-link" data-hist-key="${escapeOptText(key)}" title="Verlauf anzeigen">${escapeOptText(lab.textContent.trim())}</a>`;
+  });
+  root.querySelectorAll('td [data-hist-key]').forEach(btn => {
+    const td = btn.closest('td'), key = btn.dataset.histKey; btn.remove();
+    td.innerHTML = `<a href="#" class="hist-link" data-hist-key="${escapeOptText(key)}" title="Verlauf anzeigen">${td.innerHTML.trim()}</a>`;
+  });
+}
 function dashFoldSet(id, summary, bodyHtml){
   document.getElementById(id + 'Sum').textContent = summary || '';
-  document.getElementById(id + 'Body').innerHTML = bodyHtml;
+  const body = document.getElementById(id + 'Body');
+  body.innerHTML = bodyHtml;
+  dashLinkify(body);
 }
 function dashFoldLoading(){
   ['dashAnalyst', 'dashFund', 'dashTrading'].forEach(id => dashFoldSet(id, '', '<div class="empty">Lade …</div>'));
@@ -3107,8 +3174,20 @@ document.getElementById('statusBadge').addEventListener('keydown', (e) => {
 
 // ============ Dashboard tab: chart (own range + MA), master comments (D1), last 5 news ============
 let dashRange = '12M';
-const dashMa = new Set();
 let dashCtx = null;              // series of the loaded security, set in loadSecurity()
+const DASH_STORE_KEY = 'security.dashChart';
+const DASH_MA_DEFS = [
+  { key:'ma30',  n:30,  color:'#2C6FBB' },
+  { key:'ma200', n:200, color:'#D98E04' },
+];
+// Chart settings (series, log, dividends, MA) are remembered per browser.
+let dashCfg = (() => {
+  const d = { series:'price', log:false, div:true, ma:[] };
+  try { const v = JSON.parse(localStorage.getItem(DASH_STORE_KEY) || '{}'); return { ...d, ...v, ma: Array.isArray(v.ma) ? v.ma : [] }; }
+  catch(e) { return d; }
+})();
+function saveDashCfg(){ try { localStorage.setItem(DASH_STORE_KEY, JSON.stringify(dashCfg)); } catch(e) { /* ignore */ } }
+
 function renderDashChart(){
   const wrap = document.getElementById('dashChartWrap');
   const c = dashCtx; if(!c) return;
@@ -3116,24 +3195,59 @@ function renderDashChart(){
   const ptsRaw = filterByRange(c.daily, c.withDt, dashRange);
   if(ptsRaw.length < 2){ drawLineChart(wrap, tooltip, c.scale(ptsRaw), c.decimals, ''); return; }
   const from = ptsRaw[0].dt, to = ptsRaw[ptsRaw.length-1].dt;
-  const overlays = PRICE_MA_DEFS.filter(d => dashMa.has(d.key)).map(def => ({
-    label: `MA ${def.n}`, color: def.color, points: c.scale(c.maSeries[def.key].filter(p => p.dt >= from && p.dt <= to)),
+  const inRange = p => p.dt >= from && p.dt <= to;
+  const S = dashCfg.series;
+  const isIndex = S === 'index' || S === 'tr';
+  // Full series first (moving averages need the history before the visible range), then cut to the range.
+  let full;
+  if(S === 'price') full = c.scale(c.daily.map(p => ({ dt: p.dt, Price: p.PriceRaw != null ? p.PriceRaw : p.Price })));
+  else if(S === 'tr') full = c.daily.map((p, i) => ({ dt: p.dt, Price: c.trIndex[i] })).filter(p => p.Price);
+  else if(S === 'index') full = c.daily.map(p => ({ dt: p.dt, Price: p.Price }));
+  else full = c.scale(c.daily.map(p => ({ dt: p.dt, Price: p.Price })));      // adj
+  let pts = full.filter(inRange);
+  if(pts.length < 2){ drawLineChart(wrap, tooltip, pts, c.decimals, ''); return; }
+  let overlays = DASH_MA_DEFS.filter(d => dashCfg.ma.includes(d.key)).map(def => ({
+    label: `MA ${def.n}d`, color: def.color, points: movingAverage(full, def.n).filter(inRange),
   }));
-  drawLineChart(wrap, tooltip, c.scale(ptsRaw), c.decimals, c.unit, { overlays, showChange: true, height: 260, ariaLabel: 'Price chart' });
+  let legend = '';
+  if(isIndex){
+    const base = pts[0].Price;
+    const rebase = arr => arr.map(p => ({ ...p, Price: p.Price / base * 100 }));
+    pts = rebase(pts);
+    overlays = overlays.map(o => ({ ...o, points: rebase(o.points) }));
+    legend = `Index = 100 am ${fmtDateDDMM(from)}` + (S === 'tr' ? ' · inkl. reinvestierter Ausschüttungen (Dividends + Capital)' : ' · Kursindex, split-bereinigt');
+  }
+  const markers = (dashCfg.div && c.distRowsAll.length)
+    ? c.distRowsAll.filter(d => d.exDate >= daysAgo(from, 1) && d.exDate <= to)
+        .map(d => ({ dt: d.exDate, label: `Ex ${fmtIsoDateDDMM(toIsoDate(d.exDate))}: ${fmtDecimal(d.amount,2)} ${d.currency||''}${d.typeName ? ' · '+d.typeName : ''}` }))
+    : [];
+  drawLineChart(wrap, tooltip, pts, isIndex ? 1 : c.decimals, isIndex ? '' : c.unit, {
+    overlays, markers, legend, logScale: dashCfg.log, showChange: true, height: 260, ariaLabel: 'Price chart',
+  });
 }
 document.querySelectorAll('#dashRangeRow .toggle-btn').forEach(btn => btn.addEventListener('click', () => {
   dashRange = btn.dataset.range;
   document.querySelectorAll('#dashRangeRow .toggle-btn').forEach(b => b.classList.toggle('active', b === btn));
   renderDashChart();
 }));
-document.getElementById('dashMaRow').innerHTML = PRICE_MA_DEFS.map(def =>
-  `<button type="button" class="toggle-btn" data-ma="${def.key}" title="Gleitender Durchschnitt der letzten ${def.n} Schlusskurse"><span class="ov-swatch" style="background:${def.color}"></span>MA ${def.n}</button>`).join('');
-document.querySelectorAll('#dashMaRow .toggle-btn').forEach(btn => btn.addEventListener('click', () => {
-  const k = btn.dataset.ma;
-  if(dashMa.has(k)) dashMa.delete(k); else dashMa.add(k);
-  btn.classList.toggle('active', dashMa.has(k));
-  renderDashChart();
-}));
+// Settings popover (top right of the chart)
+(function wireDashSettings(){
+  const sel = document.getElementById('dashSeries'), log = document.getElementById('dashLog'), div = document.getElementById('dashDiv');
+  const grp = document.getElementById('dashMaGroup');
+  grp.innerHTML = '<span>MA</span>' + DASH_MA_DEFS.map(d =>
+    `<label><input type="checkbox" data-ma="${d.key}"><span class="ov-swatch" style="background:${d.color}"></span>${d.n}d</label>`).join('');
+  sel.value = dashCfg.series; log.checked = dashCfg.log; div.checked = dashCfg.div;
+  grp.querySelectorAll('[data-ma]').forEach(cb => { cb.checked = dashCfg.ma.includes(cb.dataset.ma); });
+  const changed = () => { saveDashCfg(); renderDashChart(); };
+  sel.addEventListener('change', () => { dashCfg.series = sel.value; changed(); });
+  log.addEventListener('change', () => { dashCfg.log = log.checked; changed(); });
+  div.addEventListener('change', () => { dashCfg.div = div.checked; changed(); });
+  grp.querySelectorAll('[data-ma]').forEach(cb => cb.addEventListener('change', () => {
+    dashCfg.ma = [...grp.querySelectorAll('[data-ma]')].filter(x => x.checked).map(x => x.dataset.ma);
+    changed();
+  }));
+  document.addEventListener('click', (e) => { const d = document.getElementById('dashSettings'); if(d && d.open && !d.contains(e.target)) d.open = false; });
+})();
 
 let dashCommentsOrig = '';
 function dashCommentsDirty(){
