@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync, makeD1 } from './helpers.mjs';
 import worker, {
-  collect, factsForFund, factsForShare, slotFromTime, sliceForSlot, loadSecurities, rawValue,
+  collect, factsForFund, factsForShare, slotFromTime, sliceForSlot, loadSecurities, rawValue, runSlot, BATCH_SIZE,
 } from '../collectors/securitydata/worker.js';
 
 const FUND = {
@@ -57,6 +57,10 @@ test('securitydata: slots cover the 1st of the month 02:00-05:50 UTC in 25er-Por
   assert.equal(slotFromTime(Date.UTC(2026, 11, 1, 2, 0)), 0);
   assert.equal(slotFromTime(Date.UTC(2026, 11, 1, 2, 10)), 1);
   assert.equal(slotFromTime(Date.UTC(2026, 11, 1, 5, 50)), 23);
+  // Cron 2-52/10: jeder Start trifft genau einen Slot, 0-23 lückenlos
+  const starts = [];
+  for (let h = 2; h <= 5; h++) for (let m = 2; m <= 52; m += 10) starts.push(slotFromTime(Date.UTC(2027, 0, 1, h, m)));
+  assert.deepEqual(starts, Array.from({ length: 24 }, (_, i) => i));
   const list = Array.from({ length: 60 }, (_, i) => i);
   assert.deepEqual(sliceForSlot(list, 2), list.slice(50, 60));
   assert.deepEqual(sliceForSlot(list, 3), []);
@@ -151,4 +155,62 @@ test('securitydata: fetch endpoint requires RUN_TOKEN; scheduled run logs to sec
   assert.equal(runs[0].status, 'OK');
   assert.match(runs[0].detail, /Slot 0 \(1-3 von 3\): 2 ok, 1 ohne Daten/);
   assert.equal(runs[1].trigger, 'Manual');
+});
+
+// Antwortet auf die ersten n passenden Anfragen mit HTTP 429, danach normal.
+function with429(match, n) {
+  const y = yahooMock();
+  let left = n;
+  return { calls: y.calls, fetchImpl: async (url, init) => {
+    if (url.includes(match) && left > 0) { left--; y.calls.push(url); return new Response('Too Many Requests', { status: 429 }); }
+    return y.fetchImpl(url, init);
+  } };
+}
+
+test('securitydata: HTTP 429 is retried after 10/30/60 s, then the run gives up', async () => {
+  for (const match of ['/getcrumb', '/quoteSummary/']) {
+    const env = { DB: makeD1(setupDb()) };
+    const secs = await loadSecurities(env);
+    const waits = [];
+    const sleepImpl = async (ms) => { waits.push(ms); };
+    const ok = await collect(env, secs, { ...with429(match, 3), sleepImpl, today: '2027-01-01' });
+    assert.deepEqual(waits, [10000, 30000, 60000], match);
+    assert.equal(ok.ok, 2); assert.equal(ok.failed, 0, JSON.stringify(ok.errors));
+
+    waits.length = 0;
+    const y = with429(match, Infinity);
+    const bad = await collect(env, secs, { ...y, sleepImpl, today: '2027-01-02' });
+    assert.equal(waits.length, 3, 'waits are limited per run');
+    assert.equal(bad.ok, 0); assert.equal(bad.failed, 1); assert.match(bad.errors[0].error, /429/);
+    assert.ok(y.calls.length <= 10, 'no hammering after giving up');
+  }
+});
+
+test('securitydata: later scheduled slots only fetch what is missing today', async () => {
+  const db = setupDb();
+  const env = { DB: makeD1(db) };
+  for (let i = 0; i < BATCH_SIZE; i++) db.prepare("INSERT INTO security_master VALUES (?,?,'NESN.SW',19)").run(100 + i, 'Share ' + i);
+  const today = '2027-01-01';
+  const sleepImpl = async () => {};
+  const loaded = () => db.prepare('SELECT COUNT(DISTINCT SecurityID) n FROM security_data WHERE AsOfDate = ?').get(today).n;
+  // 28 Securities = 2 Slots. Slot 0 wird abgelehnt, Slot 1 klappt.
+  assert.equal((await runSlot(env, 0, 'Scheduled', { ...with429('/getcrumb', Infinity), sleepImpl, today })).ok, 0);
+  assert.equal((await runSlot(env, 1, 'Scheduled', { ...yahooMock(), today })).ok, 3);
+  assert.equal(loaded(), 3);
+  // Slot 2 = zweiter Durchgang für Slot 0: holt alles nach (ausser Titel ohne Yahoo-Daten)
+  const again = await runSlot(env, 2, 'Scheduled', { ...yahooMock(), today });
+  assert.equal(again.processed, 25); assert.equal(again.ok, 24);
+  assert.equal(loaded(), 27);
+  // Slot 3 = nichts offen: keine Yahoo-Anfrage, kein Log. Slot 4: nur noch der Titel ohne Daten.
+  const y = yahooMock();
+  assert.equal((await runSlot(env, 3, 'Scheduled', { ...y, today })).processed, 0);
+  assert.equal(y.calls.length, 0);
+  assert.equal((await runSlot(env, 4, 'Scheduled', { ...yahooMock(), today })).processed, 1);
+  // Manuell: ausserhalb des Bereichs weiterhin leer, innerhalb vollständig neu laden
+  assert.equal((await runSlot(env, 9, 'Manual', { ...yahooMock(), today })).note, 'Slot leer');
+  assert.equal((await runSlot(env, 0, 'Manual', { ...yahooMock(), today })).processed, 25);
+  const log = db.prepare('SELECT status, detail FROM security_collector_runs ORDER BY id').all();
+  assert.equal(log.length, 5);
+  assert.equal(log[0].status, 'ERROR');
+  assert.match(log[2].detail, /Slot 2 Nachholen \(25 offen aus 1-25 von 28\)/);
 });

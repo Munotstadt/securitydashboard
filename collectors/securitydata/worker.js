@@ -5,10 +5,13 @@
 //   Shares    (Instrument 19):          Fundamental (marketCap, trailingPE, priceToBook, sharesOutstanding, ...)
 // Gleiche Feldnamen/Skalierung wie die Python-Collector (yfinance), damit die Historie nahtlos weiterläuft.
 //
-// Ablauf: Cron "*/10 2-5 1 * *" = am 1. des Monats 02:00-05:50 UTC alle 10 Minuten (24 Slots).
+// Ablauf: Cron "2-52/10 2-5 1 * *" = am 1. des Monats 02:02-05:52 UTC alle 10 Minuten (24 Slots). Start um :02 statt :00,
+// damit der Lauf nicht gleichzeitig mit den Kurs-Collectors (:00/:15/:30/:45) bei Yahoo anfragt.
 // Jeder Slot verarbeitet BATCH_SIZE Securities (sortiert nach SecurityID) -> bis 600 Securities, und jeder Aufruf
 // bleibt unter dem Subrequest-Limit (50 im Free-Plan). Pro Security und Tag ist der Lauf idempotent:
 // vorhandene yfinance-Zeilen desselben Tages werden vor dem Insert gelöscht.
+// Nach dem ersten Durchgang holen die restlichen Slots nur noch nach, was heute fehlt (z.B. nach HTTP 429 von Yahoo).
+// Bei HTTP 429 wartet der Worker 10/30/60 s und versucht es erneut (höchstens 3 Wartezeiten pro Aufruf).
 //
 // Manuell (Secret RUN_TOKEN nötig): /?slot=3 | /?ids=123,456 | /?ticker=NESN.SW, Token als &token=<RUN_TOKEN> oder Header Authorization: Bearer
 
@@ -17,6 +20,7 @@ export const BATCH_SIZE = 25;
 export const SLOT_START_HOUR_UTC = 2;
 export const SLOT_MINUTES = 10;
 const MAX_FETCHES = 45; // Reserve unter dem 50er-Subrequest-Limit (Free-Plan)
+export const RETRY_DELAYS_MS = [10000, 30000, 60000]; // Wartezeiten bei HTTP 429, gemeinsam für den ganzen Aufruf
 const RUN_LOG_LABEL = "Yahoo Fund/Share Data (monthly)";
 const INSTRUMENT_SHARES_ID = 19;
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
@@ -101,13 +105,29 @@ export async function loadSecurities(env) {
 	return res.results || [];
 }
 
-export async function runSlot(env, slot, trigger) {
+export async function runSlot(env, slot, trigger, opts = {}) {
 	const all = await loadSecurities(env);
-	const batch = sliceForSlot(all, slot);
-	if (!batch.length) return { slot, total: all.length, processed: 0, note: "Slot leer" };
-	const result = await collect(env, batch);
-	await logResult(env, result, trigger, `Slot ${slot} (${slot * BATCH_SIZE + 1}-${slot * BATCH_SIZE + batch.length} von ${all.length})`);
+	const slotCount = Math.ceil(all.length / BATCH_SIZE);
+	// Geplante Slots nach dem ersten Durchgang: wieder von vorne, aber nur Securities ohne Daten von heute.
+	const catchUp = trigger === "Scheduled" && slotCount > 0 && slot >= slotCount;
+	const part = catchUp ? slot % slotCount : slot;
+	const slice = sliceForSlot(all, part);
+	let batch = slice;
+	if (catchUp) {
+		const done = await loadedToday(env, opts.today || todayZurich());
+		batch = slice.filter((s) => !done.has(Number(s.SecurityID)));
+	}
+	if (!batch.length) return { slot, total: all.length, processed: 0, note: catchUp ? "Nichts nachzuholen" : "Slot leer" };
+	const result = await collect(env, batch, opts);
+	const range = `${part * BATCH_SIZE + 1}-${part * BATCH_SIZE + slice.length} von ${all.length}`;
+	await logResult(env, result, trigger, catchUp ? `Slot ${slot} Nachholen (${batch.length} offen aus ${range})` : `Slot ${slot} (${range})`);
 	return Object.assign({ slot, total: all.length }, result);
+}
+
+async function loadedToday(env, asOf) {
+	const res = await env.DB.prepare(`SELECT DISTINCT SecurityID FROM security_data WHERE Source = ? AND AsOfDate = ? AND DataType IN (${DATA_TYPES.map(() => "?").join(",")})`)
+		.bind(SOURCE, asOf, ...DATA_TYPES).all();
+	return new Set((res.results || []).map((r) => Number(r.SecurityID)));
 }
 
 export async function runSelection(env, { ids, ticker }, trigger) {
@@ -120,9 +140,18 @@ export async function runSelection(env, { ids, ticker }, trigger) {
 }
 
 // ---------------------------------------------------------------- Yahoo
-export function makeYahoo(fetchImpl = fetch) {
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function makeYahoo(fetchImpl = fetch, sleepImpl = sleep) {
 	let session = null;
 	let fetches = 0;
+	let waits = 0;
+	// Nach HTTP 429 warten; false, wenn die Wartezeiten dieses Aufrufs aufgebraucht sind.
+	const backoff = async () => {
+		if (waits >= RETRY_DELAYS_MS.length) return false;
+		await sleepImpl(RETRY_DELAYS_MS[waits++]);
+		return true;
+	};
 	const f = (url, init) => {
 		if (++fetches > MAX_FETCHES) throw new Error("Subrequest-Budget erschöpft");
 		return fetchImpl(url, init);
@@ -133,17 +162,19 @@ export function makeYahoo(fetchImpl = fetch) {
 		const cookie = raw.map((c) => String(c).split(";")[0]).filter(Boolean).join("; ");
 		if (!cookie) throw new Error("Yahoo: kein Cookie von fc.yahoo.com (HTTP " + r1.status + ")");
 		const r2 = await f("https://query2.finance.yahoo.com/v1/test/getcrumb", { headers: { "User-Agent": UA, Cookie: cookie } });
+		if (r2.status === 429 && await backoff()) return newSession();
 		const crumb = (await r2.text()).trim();
 		if (!r2.ok || !crumb || crumb.length > 64 || /[<{\s]/.test(crumb)) throw new Error("Yahoo: kein Crumb (HTTP " + r2.status + ")");
 		session = { cookie, crumb };
 	}
 	async function quoteSummary(ticker, modules) {
-		for (let attempt = 1; attempt <= 2; attempt++) {
+		for (let attempt = 1; attempt <= 2;) {
 			if (!session) await newSession();
 			const url = "https://query2.finance.yahoo.com/v10/finance/quoteSummary/" + encodeURIComponent(ticker)
 				+ "?modules=" + modules + "&crumb=" + encodeURIComponent(session.crumb);
 			const res = await f(url, { headers: { "User-Agent": UA, Cookie: session.cookie } });
-			if (res.status === 401 || res.status === 403) { session = null; continue; } // Crumb abgelaufen -> neu holen
+			if (res.status === 401 || res.status === 403) { session = null; attempt++; continue; } // Crumb abgelaufen -> neu holen
+			if (res.status === 429 && await backoff()) continue;
 			if (res.status === 404) return null;
 			if (!res.ok) throw new Error("Yahoo HTTP " + res.status);
 			const data = await res.json();
@@ -262,8 +293,8 @@ async function ensureParams(env, params, facts) {
 const INSERT_SQL = "INSERT INTO security_data (SecurityID, DataType, FieldNameID, FieldName, FieldValue, NumericValue, Unit, AsOfDate, Source, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)";
 const DELETE_SQL = `DELETE FROM security_data WHERE SecurityID = ? AND Source = ? AND AsOfDate = ? AND DataType IN (${DATA_TYPES.map(() => "?").join(",")})`;
 
-export async function collect(env, batch, { fetchImpl, today } = {}) {
-	const yahoo = makeYahoo(fetchImpl);
+export async function collect(env, batch, { fetchImpl, today, sleepImpl } = {}) {
+	const yahoo = makeYahoo(fetchImpl, sleepImpl);
 	const asOf = today || todayZurich();
 	const collected = []; // { sec, facts }
 	const errors = [];
@@ -276,7 +307,7 @@ export async function collect(env, batch, { fetchImpl, today } = {}) {
 			collected.push({ sec, facts });
 		} catch (e) {
 			errors.push({ ticker: sec.Ticker, securityId: sec.SecurityID, error: String(e && e.message || e) });
-			if (/Budget|Crumb|Cookie|verweigert/.test(String(e))) break; // weitere Versuche sinnlos
+			if (/Budget|Crumb|Cookie|verweigert|HTTP 429/.test(String(e))) break; // weitere Versuche sinnlos
 		}
 	}
 
