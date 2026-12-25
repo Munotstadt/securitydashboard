@@ -152,10 +152,6 @@
 
   <div id="sectionsWrap"><div class="empty">Loading…</div></div>
 
-  <div class="section-title">Change Log</div>
-  <div class="section-meta">Letzte Änderungen an den Datenpunkten dieser Security.</div>
-  <div id="logWrap" class="table-wrap"><div class="empty">Loading…</div></div>
-
   <div class="footer">
     <input type="text" id="improvementInput" class="improvement-input" placeholder="Improvement">
     <button type="button" class="toggle-btn" id="improvementSaveBtn">💡 Save</button>
@@ -337,7 +333,6 @@ async function loadSecurity(secId){
     if(!data.length){
       document.getElementById('sectionsWrap').innerHTML = '<div class="empty">Keine Daten vorhanden — läuft der Fund-Data-Collector für diese Security?</div>';
       const url = new URL(location.href); url.searchParams.set('id', secId); history.replaceState(null,'',url);
-      await renderLog(secId);
       return;
     }
 
@@ -355,7 +350,6 @@ async function loadSecurity(secId){
 
     document.getElementById('sectionsWrap').innerHTML = html || '<div class="empty">Keine Daten vorhanden.</div>';
     const url = new URL(location.href); url.searchParams.set('id', secId); history.replaceState(null,'',url);
-    await renderLog(secId);
   } catch (e) {
     document.getElementById('sectionsWrap').innerHTML = `<div class="error">Fehler: ${e.message}</div>`;
   }
@@ -381,55 +375,7 @@ async function load(){
 
 
 // ============ Manual data entry ============
-let logTableEnsured = false;
 let editingRowId = null;
-
-async function ensureLogTable(){
-  if(logTableEnsured) return;
-  logTableEnsured = true;
-}
-
-function fmtLogValue(fieldValue, numericValue, unit){
-  if(numericValue !== null && numericValue !== undefined){
-    return unit ? `${numericValue} ${unit}` : String(numericValue);
-  }
-  return fieldValue || '—';
-}
-
-async function logChange(secId, dataType, fieldName, action, oldValueStr, newValueStr){
-  await ensureLogTable();
-  try {
-    await dbRun(
-      `INSERT INTO security_data_log (SecurityID, DataType, FieldName, Action, OldValue, NewValue, ChangedAt) VALUES (?,?,?,?,?,?,?)`,
-      [secId, dataType, fieldName, action, oldValueStr, newValueStr, nowZurichString ? nowZurichString() : new Date().toISOString()]
-    );
-  } catch(e) { /* logging must never block the actual data change */ }
-}
-
-async function renderLog(secId){
-  const wrap = document.getElementById('logWrap');
-  wrap.innerHTML = '<div class="empty">Loading…</div>';
-  try {
-    await ensureLogTable();
-    const rows = await dbQuery(
-      `SELECT DataType, FieldName, Action, OldValue, NewValue, ChangedAt FROM security_data_log WHERE SecurityID = ? ORDER BY ChangedAt DESC, LogID DESC LIMIT 50`,
-      [secId], 0
-    );
-    if(!rows.length){ wrap.innerHTML = '<div class="empty">Noch keine Änderungen protokolliert.</div>'; return; }
-    const rowsHtml = rows.map(r => {
-      const change = r.Action === 'Insert' ? `→ ${r.NewValue}`
-        : r.Action === 'Delete' ? `${r.OldValue} → (gelöscht)`
-        : `${r.OldValue} → ${r.NewValue}`;
-      return `<tr><td class="desc">${r.ChangedAt||''}</td><td>${r.DataType}</td><td>${r.FieldName}</td><td>${r.Action}</td><td>${change}</td></tr>`;
-    }).join('');
-    wrap.innerHTML = `<table>
-      <thead><tr><th>When</th><th>Section</th><th>Parameter</th><th>Action</th><th>Change</th></tr></thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>`;
-  } catch(e) {
-    wrap.innerHTML = `<div class="error">Fehler: ${e.message}</div>`;
-  }
-}
 
 async function populateSectionSelect(selectValue){
   const sel = document.getElementById('mfSection');
@@ -522,14 +468,9 @@ async function openEditForm(rowId){
 
 async function deleteRow(rowId){
   if(!confirm('Diesen Datenpunkt löschen?')) return;
-  const row = curData.find(r => String(r.RowId) === String(rowId));
   try {
     await dbRun('DELETE FROM security_data WHERE rowid = ?', [rowId]);
     dbClearCache();
-    if(row){
-      const paramName = row.ParameterName || row.FieldName || '—';
-      await logChange(curSecId, row.DataType, paramName, 'Delete', fmtLogValue(row.FieldValue, row.NumericValue, row.Unit), null);
-    }
     notifyHostDataChanged();
     await loadSecurity(curSecId);
   } catch(e) {
@@ -630,14 +571,12 @@ function findSameDayRow(f, excludeRowId){
     && (r.Source || '') === f.source) || null;
 }
 
-async function updateRow(rowId, f, oldRow){
+async function updateRow(rowId, f){
   await dbRun(
     `UPDATE security_data SET DataType=?, FieldName=?, FieldNameID=?, FieldValue=?, NumericValue=?, Unit=?, AsOfDate=?, Source=?
      WHERE rowid = ?`,
     [f.dataType, f.fieldName, f.fieldNameId, f.fieldValue, f.numericValue, f.unit, f.asOfDate, f.source, rowId]
   );
-  const oldValueStr = oldRow ? `${fmtLogValue(oldRow.FieldValue, oldRow.NumericValue, oldRow.Unit)} (${fmtDdMmYyyy(oldRow.AsOfDate)})` : null;
-  await logChange(curSecId, f.dataType, f.fieldName, 'Update', oldValueStr, `${fmtLogValue(f.fieldValue, f.numericValue, f.unit)} (${fmtDdMmYyyy(f.asOfDate)})`);
 }
 
 async function insertRow(f){
@@ -646,7 +585,6 @@ async function insertRow(f){
      VALUES (?,?,?,?,?,?,?,?,?,?)`,
     [curSecId, f.dataType, f.fieldName, f.fieldNameId, f.fieldValue, f.numericValue, f.unit, f.asOfDate, f.source, nowZurichString ? nowZurichString() : new Date().toISOString()]
   );
-  await logChange(curSecId, f.dataType, f.fieldName, 'Insert', null, `${fmtLogValue(f.fieldValue, f.numericValue, f.unit)} (${fmtDdMmYyyy(f.asOfDate)})`);
 }
 
 // mode: 'auto' (Save/Update button) or 'new' (➕ Als neuer Stichtag).
@@ -672,13 +610,13 @@ async function saveManual(mode){
         return;
       }
       if(!confirm(`Für ${f.fieldName} am ${fmtDdMmYyyy(f.asOfDate)} (Source ${f.source}) existiert bereits ein Wert: ${fmtValue(clash).replace(/<[^>]+>/g,'')}.\n\nÜberschreiben?`)) return;
-      await updateRow(clash.RowId, f, clash);
+      await updateRow(clash.RowId, f);
       msg.textContent = 'Bestehender Stichtag überschrieben.';
     } else if(asNew){
       await insertRow(f);
       msg.textContent = editRow ? 'Als neuer Stichtag gespeichert.' : 'Gespeichert.';
     } else {
-      await updateRow(editingRowId, f, editRow);
+      await updateRow(editingRowId, f);
       msg.textContent = 'Korrigiert.';
     }
     msg.className = 'msg ok';
