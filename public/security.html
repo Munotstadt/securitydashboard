@@ -638,8 +638,6 @@
       </div>
     </div>
     <div class="detail-meta" id="sharesDataAsOf" style="margin-top:8px;"></div>
-    <div class="section-title hidden" id="fundamentalsChangeLogTitle" style="margin-top:24px;">Change Log</div>
-    <div id="fundamentalsChangeLogWrap" class="table-wrap hidden"></div>
   </div>
   </div>
 
@@ -2262,11 +2260,10 @@ async function loadInstrumentSpecificData(master, last, decimals, high52wRow, lo
     renderSharesSection(fundamentalsRows, last, decimals, high52wRow, low52wRow, isFundInstrument);
   } else if(isFundInstrument && (fundOverviewRows.length || fundOperationsRows.length || fundPortfolioRows.length)){
     // ETF/Funds with no "Fundamentals" rows: show Fund Overview / Fund
-    // Operations / Fund Portfolio instead, plus the Change Log below.
+    // Operations / Fund Portfolio instead.
     document.getElementById('sharesSection').classList.remove('hidden');
     showFundDataView();
     renderFundDataView(fundOverviewRows, fundOperationsRows, fundPortfolioRows);
-    loadFundamentalsChangeLog(master.SecurityID).catch(e => console.error('Change log load error:', e));
   } else if(data.length){
     // Diagnostic aid: security_data has rows for this security but none matched
     // "fundamental*" - surface the DataTypes that WERE found so a mismatched
@@ -2568,18 +2565,14 @@ function clearOtherFundRows(){
 
 // Toggle between the two Fundamentals-tab layouts: the standard Shares view
 // (Fundamentals grid + Analyst View + Other Fundamentals) and the ETF/Funds
-// view (Fund Overview / Fund Operations / Fund Portfolio + Change Log).
+// view (Fund Overview / Fund Operations / Fund Portfolio).
 function showSharesStandardView(){
   document.getElementById('sharesStandardView').classList.remove('hidden');
   document.getElementById('fundDataView').classList.add('hidden');
-  document.getElementById('fundamentalsChangeLogTitle').classList.add('hidden');
-  document.getElementById('fundamentalsChangeLogWrap').classList.add('hidden');
 }
 function showFundDataView(){
   document.getElementById('sharesStandardView').classList.add('hidden');
   document.getElementById('fundDataView').classList.remove('hidden');
-  document.getElementById('fundamentalsChangeLogTitle').classList.remove('hidden');
-  document.getElementById('fundamentalsChangeLogWrap').classList.remove('hidden');
 }
 
 function fundDataGridHtml(rows, emptyMsg){
@@ -2600,32 +2593,6 @@ function renderFundDataView(overviewRows, operationsRows, portfolioRows){
     asOfEl.textContent = `Fund data as of ${fmtIsoDateDDMM(newestDate)} · Source: ${allRows[0].Source||'—'}`;
   } else {
     asOfEl.textContent = '';
-  }
-}
-
-// Change Log for the Fundamentals tab (ETF/Funds view) - same
-// security_data_log table and query pattern as security_data.html.
-async function loadFundamentalsChangeLog(secId){
-  const wrap = document.getElementById('fundamentalsChangeLogWrap');
-  wrap.innerHTML = '<div class="empty">Loading…</div>';
-  try {
-    const rows = await dbQuery(
-      `SELECT DataType, FieldName, Action, OldValue, NewValue, ChangedAt FROM security_data_log WHERE SecurityID = ? ORDER BY ChangedAt DESC, LogID DESC LIMIT 50`,
-      [secId], 0
-    );
-    if(!rows.length){ wrap.innerHTML = '<div class="empty">Noch keine Änderungen protokolliert.</div>'; return; }
-    const rowsHtml = rows.map(r => {
-      const change = r.Action === 'Insert' ? `→ ${r.NewValue}`
-        : r.Action === 'Delete' ? `${r.OldValue} → (gelöscht)`
-        : `${r.OldValue} → ${r.NewValue}`;
-      return `<tr><td class="desc">${r.ChangedAt||''}</td><td>${r.DataType}</td><td>${r.FieldName}</td><td>${r.Action}</td><td>${change}</td></tr>`;
-    }).join('');
-    wrap.innerHTML = `<table>
-      <thead><tr><th>When</th><th>Section</th><th>Parameter</th><th>Action</th><th>Change</th></tr></thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>`;
-  } catch(e) {
-    wrap.innerHTML = `<div class="error">Fehler: ${e.message}</div>`;
   }
 }
 
