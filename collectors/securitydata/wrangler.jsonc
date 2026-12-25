@@ -9,8 +9,8 @@
   "workers_dev": true,
   "preview_urls": false,
 
-  // Am 1. jedes Monats, 02:00–05:50 UTC alle 10 Minuten = 24 Slots à 25 Securities.
-  "triggers": { "crons": ["*/10 2-5 1 * *"] },
+  // Am 1. jedes Monats, 02:02–05:52 UTC alle 10 Minuten = 24 Slots à 25 Securities (:02 = versetzt zu den Kurs-Collectors).
+  "triggers": { "crons": ["2-52/10 2-5 1 * *"] },
 
   "d1_databases": [
     {
